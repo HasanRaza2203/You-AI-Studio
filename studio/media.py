@@ -237,7 +237,7 @@ def render_video(cfg, workspace, project):
             ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
             "-an", "-c:v", "copy", str(joined),
         ],
-        check=True, timeout=14400,
+        check=True, timeout=86400,
     )
     music_file = str(cfg.get("audio", {}).get("background_music_file", "") or "").strip()
     if music_file:
