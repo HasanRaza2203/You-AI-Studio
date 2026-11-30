@@ -1,4 +1,5 @@
 from pathlib import Path
+from pathlib import Path
 import json
 import shutil
 import requests
@@ -187,7 +188,7 @@ elif page == "Production":
                         type=["png", "jpg", "jpeg", "webp"],
                         key=f"asset-{project['id']}-{index}",
                     )
-                    if uploaded:
+                    if uploaded and st.button(f"Save image for scene {index}", key=f"save-asset-{project['id']}-{index}"):
                         asset_dir = folder / "assets"
                         asset_dir.mkdir(exist_ok=True)
                         extension = Path(uploaded.name).suffix.lower()
@@ -197,6 +198,7 @@ elif page == "Production":
                             if stale.exists():
                                 stale.unlink()
                         st.success(f"Saved image for scene {index}.")
+                        st.rerun()
             else:
                 st.info("Generate the script to create scene visual prompts.")
 
