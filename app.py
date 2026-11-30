@@ -119,6 +119,13 @@ elif page == "Production":
             f"Target {project['target_minutes']} minutes · "
             f"{'9:16 vertical' if project.get('video_format') == 'short_vertical' else '16:9 landscape'}"
         )
+        progress_path = folder / "render_progress.json"
+        if progress_path.is_file():
+            progress = json.loads(progress_path.read_text(encoding="utf-8"))
+            st.info(
+                f"Saved render checkpoint: {progress.get('completed_segments', 0)} of "
+                f"{progress.get('total_segments', 0)} scenes completed. Retry production to resume."
+            )
         if project.get("youtube_url"):
             st.success(f"Uploaded: {project['youtube_url']}")
         if project.get("estimated_script_minutes") is not None:
