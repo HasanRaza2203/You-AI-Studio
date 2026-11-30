@@ -211,6 +211,8 @@ elif page == "Production":
                         asset_dir = folder / "assets"
                         asset_dir.mkdir(exist_ok=True)
                         extension = Path(uploaded.name).suffix.lower()
+                        for previous_asset in asset_dir.glob(f"scene_{index:03}.*"):
+                            previous_asset.unlink()
                         (asset_dir / f"scene_{index:03}{extension}").write_bytes(uploaded.getvalue())
                         for output_extension in ("mp4", "srt"):
                             stale = workspace / "exports" / f"{project['id']}.{output_extension}"
