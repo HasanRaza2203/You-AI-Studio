@@ -101,6 +101,14 @@ elif page == "Production":
             f"Status: {project.get('status', 'created')} · {project['language']} · "
             f"Target {project['target_minutes']} minutes"
         )
+        if project.get("estimated_script_minutes") is not None:
+            estimate = float(project["estimated_script_minutes"])
+            st.caption(
+                f"Current script estimate: about {estimate} minutes "
+                f"({project.get('narration_word_count', 0)} words at 130 words/minute)."
+            )
+            if estimate < float(project["target_minutes"]) * 0.7:
+                st.warning("The generated script is much shorter than the target. Expand and review the script before rendering.")
 
         left, right = st.columns(2)
         with left:
