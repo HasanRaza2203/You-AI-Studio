@@ -41,7 +41,7 @@ DEFAULT = {
         "auto_upload_queued": False,
     },
     "scheduler": {
-        "enabled": False,
+        "enabled": True,
         "daily_time": "08:00",
         "timezone": "Asia/Kolkata",
         "max_projects_per_run": 1,
