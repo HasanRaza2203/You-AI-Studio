@@ -37,7 +37,7 @@ The 1.5B model is chosen to fit a low-memory PC. Generation and long renders wil
 - FFmpeg MP4 rendering with slow pan/zoom and title-card fallback
 - SRT subtitle generation aligned to the generated audio duration
 - Optional user-supplied background music mixed under narration
-- Local daily queue for projects explicitly queued by the owner
+- Local daily queue for projects explicitly queued by the owner, oldest-first with a configurable daily limit
 - Optional user-triggered YouTube upload and opt-in scheduled uploads after one-time Google OAuth authorization
 
 ## Important limitations (no hidden claims)
