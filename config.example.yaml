@@ -5,16 +5,19 @@ workspace:
   root: "F:/YouTubeAIStudio"
 ai:
   ollama_url: "http://127.0.0.1:11434"
-  ollama_model: "qwen2.5:3b"
-  timeout_seconds: 900
+  ollama_model: "qwen2.5:1.5b"
+  timeout_seconds: 1800
 voice:
   piper_executable: "piper"
   piper_model: ""
+  models:
+    Hindi: ""
+    English: ""
 video:
   ffmpeg_executable: "ffmpeg"
   width: 1920
   height: 1080
-  fps: 30
+  fps: 24
 visuals:
   enabled: false
   comfyui_url: "http://127.0.0.1:8188"
