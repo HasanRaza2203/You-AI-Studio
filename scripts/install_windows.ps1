@@ -1,0 +1,141 @@
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $RepoRoot
+
+function Refresh-Path {
+  $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
+  $user = [Environment]::GetEnvironmentVariable("Path", "User")
+  $env:Path = "$machine;$user"
+}
+function Require-Winget {
+  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+    throw "Windows Package Manager (winget) was not found. Install/update 'App Installer' from Microsoft Store, then run INSTALL.bat again."
+  }
+}
+function Download-File([string]$Url, [string]$Path) {
+  if (-not (Test-Path $Path)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
+    Write-Host "Downloading $(Split-Path $Path -Leaf)..."
+    Invoke-WebRequest -Uri $Url -OutFile $Path
+  }
+}
+try {
+  Write-Host "=== You-AI-Studio | one-click local installer ===" -ForegroundColor Cyan
+  Write-Host "This installs local tools only. No cloud account or paid API is used."
+  Require-Winget
+
+  $Python = $null
+  if (Get-Command py -ErrorAction SilentlyContinue) {
+    try { & py -3.11 --version *> $null; if ($LASTEXITCODE -eq 0) { $Python = "py -3.11" } } catch {}
+  }
+  if (-not $Python) {
+    Write-Host "Installing Python 3.11..."
+    winget install --id Python.Python.3.11 --exact --scope user --silent --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -ne 0) { throw "Python installation failed. Install Python 3.11 and run INSTALL.bat again." }
+    Refresh-Path
+    if (Get-Command py -ErrorAction SilentlyContinue) { $Python = "py -3.11" }
+  }
+  if (-not $Python) { throw "Python 3.11 was not detected after installation. Restart Windows once, then run INSTALL.bat again." }
+
+  $Workspace = "F:\YouTubeAIStudio"
+  if (-not (Test-Path "F:\")) { $Workspace = Join-Path $env:USERPROFILE "YouTubeAIStudio" }
+  $Models = Join-Path $Workspace "models"
+  $VoiceDir = Join-Path $Models "piper"
+  New-Item -ItemType Directory -Force -Path $Workspace,$Models,$VoiceDir | Out-Null
+
+  $VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+  if (-not (Test-Path $VenvPython)) {
+    Write-Host "Creating isolated Python environment..."
+    if ($Python -eq "py -3.11") { & py -3.11 -m venv .venv } else { & $Python -m venv .venv }
+    if ($LASTEXITCODE -ne 0) { throw "Could not create the Python environment." }
+  }
+  $VenvPython = Join-Path $RepoRoot ".venv\Scripts\python.exe"
+  Write-Host "Installing application packages..."
+  & $VenvPython -m pip install --upgrade pip
+  if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
+  & $VenvPython -m pip install -r requirements.txt piper-tts
+  if ($LASTEXITCODE -ne 0) { throw "Python package installation failed." }
+
+  $Ffmpeg = Join-Path $Models "ffmpeg\bin\ffmpeg.exe"
+  if (-not (Test-Path $Ffmpeg)) {
+    $Zip = Join-Path $env:TEMP "you-ai-studio-ffmpeg.zip"
+    Download-File "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" $Zip
+    $Extract = Join-Path $env:TEMP "you-ai-studio-ffmpeg"
+    if (Test-Path $Extract) { Remove-Item $Extract -Recurse -Force }
+    Expand-Archive -Path $Zip -DestinationPath $Extract -Force
+    $Found = Get-ChildItem $Extract -Filter ffmpeg.exe -Recurse | Select-Object -First 1
+    if (-not $Found) { throw "FFmpeg download did not contain ffmpeg.exe." }
+    $FfmpegDir = Join-Path $Models "ffmpeg"
+    New-Item -ItemType Directory -Force -Path $FfmpegDir | Out-Null
+    Copy-Item $Found.Directory.FullName $FfmpegDir -Recurse -Force
+    $Ffmpeg = Get-ChildItem $FfmpegDir -Filter ffmpeg.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
+  }
+
+  $Ollama = (Get-Command ollama -ErrorAction SilentlyContinue).Source
+  if (-not $Ollama) {
+    Write-Host "Installing Ollama..."
+    winget install --id Ollama.Ollama --exact --silent --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -ne 0) { throw "Ollama installation failed. Install Ollama and run INSTALL.bat again." }
+    Refresh-Path
+    $Ollama = (Get-Command ollama -ErrorAction SilentlyContinue).Source
+    if (-not $Ollama) {
+      $Candidate = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
+      if (Test-Path $Candidate) { $Ollama = $Candidate }
+    }
+  }
+  if (-not $Ollama) { throw "Ollama was installed but its command was not found. Restart Windows once and run INSTALL.bat again." }
+
+  $VoiceBase = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
+  $HindiModel = Join-Path $VoiceDir "hi_IN-pratham-medium.onnx"
+  $HindiJson = "$HindiModel.json"
+  Download-File "$VoiceBase/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx" $HindiModel
+  Download-File "$VoiceBase/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx.json" $HindiJson
+  $EnglishModel = Join-Path $VoiceDir "en_US-lessac-medium.onnx"
+  Download-File "$VoiceBase/en/en_US/lessac/medium/en_US-lessac-medium.onnx" $EnglishModel
+  Download-File "$VoiceBase/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json" "$EnglishModel.json"
+
+  Write-Host "Downloading a small language model suitable for 8 GB RAM..."
+  $OllamaOutput = & $Ollama list 2>&1
+  if ($LASTEXITCODE -ne 0) {
+    Start-Process -FilePath $Ollama -ArgumentList "serve" -WindowStyle Hidden
+    Start-Sleep -Seconds 8
+  }
+  & $Ollama pull qwen2.5:1.5b
+  if ($LASTEXITCODE -ne 0) { throw "The local AI model could not be downloaded. Check your internet connection and rerun INSTALL.bat." }
+
+  if (-not (Test-Path "config.yaml")) { Copy-Item "config.example.yaml" "config.yaml" }
+  $env:STUDIO_WORKSPACE = $Workspace
+  $env:STUDIO_PIPER_MODEL = $HindiModel
+  $env:STUDIO_FFMPEG = $Ffmpeg
+  @'
+from pathlib import Path
+import os, yaml
+p = Path("config.yaml")
+cfg = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+cfg.setdefault("workspace", {})["root"] = os.environ["STUDIO_WORKSPACE"]
+cfg.setdefault("ai", {})["ollama_model"] = "qwen2.5:1.5b"
+cfg.setdefault("voice", {})["piper_executable"] = str(Path(".venv/Scripts/piper.exe").resolve())
+cfg["voice"]["piper_model"] = os.environ["STUDIO_PIPER_MODEL"]
+cfg.setdefault("video", {})["ffmpeg_executable"] = os.environ["STUDIO_FFMPEG"]
+cfg.setdefault("visuals", {})["enabled"] = False
+cfg.setdefault("youtube", {})["enabled"] = False
+cfg.setdefault("scheduler", {})["enabled"] = False
+p.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
+'@ | & .\.venv\Scripts\python.exe -
+  if ($LASTEXITCODE -ne 0) { throw "Could not write local configuration." }
+
+  Write-Host ""
+  Write-Host "INSTALLATION COMPLETE" -ForegroundColor Green
+  Write-Host "Workspace: $Workspace"
+  Write-Host "Hindi and English offline voices installed."
+  Write-Host "AI model: qwen2.5:1.5b (small-memory profile)"
+  Write-Host "Double-click START.bat whenever you want to open the studio."
+  Read-Host "Press Enter to close"
+}
+catch {
+  Write-Host ""
+  Write-Host "INSTALLATION STOPPED: $($_.Exception.Message)" -ForegroundColor Red
+  Read-Host "Fix the item above, then run INSTALL.bat again"
+  exit 1
+}
