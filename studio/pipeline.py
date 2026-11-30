@@ -206,6 +206,8 @@ def generate_voice(cfg, workspace, project):
         raise RuntimeError(f"Piper executable was not found: {executable}")
     narration = narration_file.read_text(encoding="utf-8")
     output = folder / "narration.wav"
+    if output.exists():
+        output.unlink()
     subprocess.run(
         [executable, "--model", model, "--output_file", str(output)],
         input=narration,
