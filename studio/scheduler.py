@@ -43,6 +43,7 @@ def process_queued_projects(cfg, workspace):
                         output,
                         project["title"],
                         f"{project['title']}\n\nCreated with You-AI-Studio.",
+                        allow_interactive=False,
                     )
                     _save_upload_status(
                         workspace,
