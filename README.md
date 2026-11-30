@@ -28,21 +28,27 @@ The 1.5B model is chosen to fit a low-memory PC. Generation and long renders wil
 ## Current features
 
 - Streamlit local dashboard and project library
-- Local script generation through Ollama
+- Local script generation through Ollama, or exact user-supplied narration split into scenes
+- Recurring-character description notes carried into scene visual prompts
 - Offline Hindi and English voiceover through Piper
 - One-click script → voice → video draft workflow
+- Landscape 16:9 long-form and vertical 9:16 Shorts/Reels output
 - Per-scene image upload and optional ComfyUI API workflow
-- FFmpeg 1080p MP4 rendering with slow pan/zoom
+- FFmpeg MP4 rendering with slow pan/zoom and title-card fallback
 - SRT subtitle generation aligned to the generated audio duration
+- Optional user-supplied background music mixed under narration
 - Local daily queue for projects explicitly queued by the owner
-- Optional user-triggered YouTube upload with Google OAuth
+- Optional user-triggered YouTube upload and opt-in scheduled uploads after one-time Google OAuth authorization
 
 ## Important limitations (no hidden claims)
 
 - This is not unlimited AI text-to-video. It turns still images/title cards into video with simple camera motion. The GTX 1650 4 GB and 8 GB RAM cannot realistically generate hours of high-quality AI video locally.
 - The small local model may not produce a full hour-long narration in one pass. Check script length and produce long documentaries as separate chapters/parts.
-- Live web research, automatic fact verification, autonomous daily topic discovery, licensed music sourcing and automatic public publishing are not implemented.
-- The daily queue only processes projects you explicitly queue. The PC must be awake and the Studio must remain running. It creates a draft for review and does not auto-publish.
+- Live web research, automatic fact verification and autonomous daily topic discovery are not implemented. You must provide the topic or source script.
+- Character notes help keep visual prompts consistent, but they do not guarantee identical AI-generated faces. ComfyUI still-image generation requires separate setup.
+- Background music must be supplied by you; the software does not source licensed tracks.
+- The daily queue only processes projects you explicitly queue. The PC must be awake and the Studio must remain running.
+- Automatic YouTube upload is optional, disabled by default, requires your Google OAuth desktop client and one-time authorization, and can upload queued projects using the selected visibility. YouTube API quota and platform controls still apply.
 - YouTube upload requires the user's Google OAuth desktop client, explicit review/confirmation and is subject to YouTube API quota.
 - ComfyUI and its model are optional and are not installed by the one-click setup because of the GPU/RAM constraints.
 
