@@ -16,8 +16,12 @@ video:
   height: 1080
   fps: 30
 visuals:
-  comfyui_url: "http://127.0.0.1:8188"
   enabled: false
+  comfyui_url: "http://127.0.0.1:8188"
+  workflow_file: ""
+  prompt_node_id: ""
+  prompt_input_key: "text"
+  timeout_seconds: 1200
 youtube:
   enabled: false
   client_secrets_file: ""
