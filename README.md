@@ -30,7 +30,8 @@ The 1.5B model is chosen to fit a low-memory PC. Generation and long renders wil
 - Streamlit local dashboard and project library
 - Local script generation through Ollama, or exact user-supplied narration split into scenes
 - Recurring-character description notes carried into scene visual prompts
-- Offline Hindi and English voiceover through Piper
+- Offline Hindi and English voiceover through Piper, synthesized in small resumable chunks for very long scripts
+- Long-form rendering split into scene segments with saved checkpoints; interrupted renders reuse completed segments
 - One-click script → voice → video draft workflow
 - Landscape 16:9 long-form and vertical 9:16 Shorts/Reels output
 - Per-scene image upload and optional ComfyUI API workflow
@@ -43,7 +44,7 @@ The 1.5B model is chosen to fit a low-memory PC. Generation and long renders wil
 ## Important limitations (no hidden claims)
 
 - This is not unlimited AI text-to-video. It turns still images/title cards into video with simple camera motion. The GTX 1650 4 GB and 8 GB RAM cannot realistically generate hours of high-quality AI video locally.
-- There is no fixed render-duration cap in the pipeline; actual limits are available disk space, runtime and hardware. For very long documentaries, paste a complete source script: it is split into scenes without rewriting your narration. Topic-only generation uses a small local model and may not produce hours of narration in one pass, so check the word-count estimate.
+- There is no fixed total video-duration cap in the source-script workflow. Long narration is synthesized in chunks, and video is rendered as resumable scene segments; an interrupted render can reuse finished segments. Actual limits are available disk space, Windows stability, runtime and hardware. For very long documentaries, paste a complete source script: it is split into scenes without rewriting your narration. Topic-only generation still uses a small local model with a finite context/output window, so it is not a reliable way to create hours of researched narration in one request.
 - Live web research, automatic fact verification and autonomous daily topic discovery are not implemented. You must provide the topic or source script.
 - Character notes help keep visual prompts consistent, but they do not guarantee identical AI-generated faces. ComfyUI still-image generation requires separate setup.
 - Background music must be supplied by you; the software does not source licensed tracks.
