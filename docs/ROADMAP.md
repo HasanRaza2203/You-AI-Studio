@@ -1,32 +1,24 @@
-# Roadmap
+# Roadmap and implementation status
 
-## Milestone 1 — Local foundation
-- [x] Streamlit dashboard
-- [x] Documentary project creation and local project metadata
-- [x] Ollama script-generation adapter
-- [x] Piper offline narration adapter
-- [x] FFmpeg audio/video render scaffold
-- [x] Windows setup and launch scripts
-- [ ] Run on target Windows PC and validate exact installed dependencies
+## Implemented in the current repository
+- [x] Local Streamlit dashboard and project storage
+- [x] Structured scene-script generation through local Ollama
+- [x] Offline narration through installed Piper
+- [x] Per-scene artwork import and storage
+- [x] FFmpeg scene assembly with pan/zoom and fallback title cards
+- [x] SRT subtitle sidecar generation
+- [x] Optional user-triggered YouTube upload with Google OAuth
+- [x] Daily local processing of projects explicitly placed in the queue
+- [x] Windows setup scripts and GitHub Actions syntax checks
 
-## Milestone 2 — Real scene production
-- [ ] Parse scripts into structured scene records
-- [ ] Add per-scene visual prompts and image asset management
-- [ ] Add optional ComfyUI generation with queue/status polling
-- [ ] Assemble scene visuals, narration, subtitles and transitions
-- [ ] Add soundtrack controls and loudness normalization
+## Still required for a truly hands-off studio
+- [ ] Autonomous topic discovery and reliable source-backed web research
+- [ ] Automatic image generation workflow integration (e.g. ComfyUI workflow templates)
+- [ ] Automatic licensed music selection and mixing
+- [ ] Advanced scene timing aligned to spoken narration
+- [ ] Robust resumable job database, retries, alerts and crash recovery
+- [ ] Full end-to-end testing on the target Windows PC
+- [ ] Optional YouTube scheduling after owner review and channel-specific checks
 
-## Milestone 3 — Research and quality
-- [ ] Source-backed research workflow and citations in project files
-- [ ] Fact-check checklist and human approval gate
-- [ ] Thumbnail generation and metadata templates
-- [ ] Resume/retry failed production jobs and detailed logs
-
-## Milestone 4 — Publishing automation
-- [ ] Google OAuth setup wizard
-- [ ] YouTube upload queue, privacy selection and scheduled publishing
-- [ ] Upload status, quota/error handling and audit log
-- [ ] Explicit owner approval before first public upload
-
-## Operating constraints
-The local machine must be powered on for local inference, rendering and local scheduling. The app must not fabricate facts, bypass platform quotas, or publish unreviewed content automatically.
+## Safety and operating limits
+The local PC must be powered on, connected as needed, and running the Studio for scheduled jobs. The daily queue worker creates a draft render for review; it does not automatically publish. Local model output can be inaccurate: independently verify every claim and use properly licensed assets. YouTube API quota and platform requirements still apply.
