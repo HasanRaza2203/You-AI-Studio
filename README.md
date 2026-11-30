@@ -28,7 +28,7 @@ The 1.5B model is chosen to fit a low-memory PC. Generation and long renders wil
 ## Current features
 
 - Streamlit local dashboard and project library
-- Local script generation through Ollama, or exact user-supplied narration split into scenes
+- Local topic-to-script generation in sequential sections up to the requested duration, with script checkpoints; or exact user-supplied narration split into scenes
 - Recurring-character description notes carried into scene visual prompts
 - Offline Hindi and English voiceover through Piper, synthesized in small resumable chunks for very long scripts
 - Long-form rendering split into scene segments with saved checkpoints; interrupted renders reuse completed segments
@@ -44,7 +44,7 @@ The 1.5B model is chosen to fit a low-memory PC. Generation and long renders wil
 ## Important limitations (no hidden claims)
 
 - This is not unlimited AI text-to-video. It turns still images/title cards into video with simple camera motion. The GTX 1650 4 GB and 8 GB RAM cannot realistically generate hours of high-quality AI video locally.
-- There is no fixed total video-duration cap in the source-script workflow. Long narration is synthesized in chunks, and video is rendered as resumable scene segments; an interrupted render can reuse finished segments. Actual limits are available disk space, Windows stability, runtime and hardware. For very long documentaries, paste a complete source script: it is split into scenes without rewriting your narration. Topic-only generation still uses a small local model with a finite context/output window, so it is not a reliable way to create hours of researched narration in one request.
+- There is no fixed total video-duration cap in the source-script workflow. Long narration is synthesized in chunks, and video is rendered as resumable scene segments; an interrupted render can reuse finished segments. Actual limits are available disk space, Windows stability, runtime and hardware. For very long documentaries, paste a complete source script: it is split into scenes without rewriting your narration. Topic-only generation makes repeated local-model calls and saves each completed section, but the small 1.5B model can be slow, repetitive or inaccurate on very long projects. It does not perform live research or fact verification.
 - Live web research, automatic fact verification and autonomous daily topic discovery are not implemented. You must provide the topic or source script.
 - Character notes help keep visual prompts consistent, but they do not guarantee identical AI-generated faces. ComfyUI still-image generation requires separate setup.
 - Background music must be supplied by you; the software does not source licensed tracks.
