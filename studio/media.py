@@ -156,8 +156,11 @@ def render_video(cfg, workspace, project):
     ffmpeg = cfg["video"]["ffmpeg_executable"]
     if not Path(ffmpeg).is_file() and not shutil.which(ffmpeg):
         raise RuntimeError(f"FFmpeg was not found: {ffmpeg}")
-    width = int(cfg["video"]["width"])
-    height = int(cfg["video"]["height"])
+    if project.get("video_format") == "short_vertical":
+        width, height = 1080, 1920
+    else:
+        width = int(cfg["video"]["width"])
+        height = int(cfg["video"]["height"])
     fps = int(cfg["video"]["fps"])
     if width < 320 or height < 240 or fps < 10 or fps > 60:
         raise RuntimeError("Video settings are outside supported limits.")
