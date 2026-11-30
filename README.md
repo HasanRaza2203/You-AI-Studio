@@ -1,53 +1,55 @@
 # You-AI-Studio
 
-A local-first Windows studio for producing documentary and business-story videos. Designed for the owner's existing Windows PC (Intel i5-10500, 8 GB RAM, NVIDIA GTX 1650 4 GB VRAM) with a low-memory software profile.
+A local-first Windows video-production studio built around the available PC: Intel i5-10500, 8 GB RAM and NVIDIA GTX 1650 4 GB VRAM.
 
 ## One-click Windows installation
 
-1. Download the repository ZIP from GitHub and extract it, or clone the repository.
-2. Open the extracted `You-Ai-Studio` folder.
-3. Double-click **INSTALL.bat** and allow it to finish. It installs Python 3.11, the app's Python packages, FFmpeg, Ollama, a small local language model (`qwen2.5:1.5b`), and Hindi + English Piper voices. It creates a local virtual environment and configuration.
-4. Double-click **START.bat** to open the studio in your browser.
+1. Download the [latest project ZIP](https://github.com/HasanRaza2203/You-Ai-Studio/archive/refs/heads/main.zip) and extract it.
+2. Open the extracted folder.
+3. Double-click **INSTALL.bat** and wait for it to finish.
+4. Double-click **START.bat** whenever you want to open the studio.
 
-The installer uses Windows Package Manager (winget) for Python and Ollama and downloads FFmpeg and the two voice files. An internet connection is required for the initial installation. Some Windows installations may show package-manager confirmation or security prompts. No cloud hosting, paid API key, or hardware upgrade is required.
+The installer configures Python 3.11, the app dependencies, Piper TTS, FFmpeg, Ollama, the compact `qwen2.5:1.5b` local language model, and Hindi + English Piper voices. It creates a private Python virtual environment and local configuration. It checks for existing Python/Ollama installations and reuses them when possible.
 
-The installer uses `F:\\YouTubeAIStudio` for project data when the F: drive exists; otherwise it uses `%USERPROFILE%\\YouTubeAIStudio`. Source code and the Python environment remain in the extracted repository folder.
+**Initial installation needs internet and several GB of free disk space.** Windows Package Manager (`winget`) is required only if Python 3.11 or Ollama needs to be installed. If winget is missing, install/update Microsoft's App Installer, then run INSTALL.bat again.
 
-## Hardware-aware profile
+Project files and models are stored in `F:\\YouTubeAIStudio` when F: exists; otherwise they are stored in `%USERPROFILE%\\YouTubeAIStudio`. Source code and the Python environment stay in the extracted repository folder.
 
-- Intel i5-10500 CPU
-- 8 GB system RAM
-- NVIDIA GTX 1650 with 4 GB VRAM
-- Existing SSD
+## Hardware-aware defaults
 
-The default model is deliberately small and runs through Ollama. Piper and FFmpeg run locally. Image generation through ComfyUI is optional and disabled by default because a 4 GB GPU and 8 GB RAM are constrained. The renderer can assemble scene stills with pan/zoom and title-card fallbacks; it is not unlimited generative video synthesis.
+- Ollama model: Qwen 2.5 1.5B
+- Piper: CPU offline narration, Hindi and English voices
+- FFmpeg: 1080p, 24 fps, two encoding threads, ultrafast preset
+- Scene images: import your own artwork or optionally connect a separately installed ComfyUI
+- Default render: still-image pan/zoom and title-card fallback, not generative text-to-video
+
+The 1.5B model is chosen to fit a low-memory PC. Generation and long renders will be slower than on a modern workstation. Keep other applications closed during longer jobs if Windows runs low on memory.
 
 ## Current features
 
-- Streamlit production dashboard and project library
-- Scene-structured script generation through a local Ollama model
-- Offline Hindi and English narration through Piper (voice selected in Settings)
-- Optional ComfyUI still-image generation using a user-supplied API workflow
-- Per-scene image import
-- FFmpeg scene assembly with pan/zoom and title-card fallbacks
-- SRT subtitle generation
+- Streamlit local dashboard and project library
+- Local script generation through Ollama
+- Offline Hindi and English voiceover through Piper
+- One-click script → voice → video draft workflow
+- Per-scene image upload and optional ComfyUI API workflow
+- FFmpeg 1080p MP4 rendering with slow pan/zoom
+- SRT subtitle generation aligned to the generated audio duration
 - Local daily queue for projects explicitly queued by the owner
-- Optional user-triggered YouTube upload using Google OAuth
+- Optional user-triggered YouTube upload with Google OAuth
 
-## Honest limitations
+## Important limitations (no hidden claims)
 
-- Local generation speed and maximum practical video length depend on available RAM, CPU, GPU, disk space and model size.
-- This build does not provide unlimited text-to-video generation. It assembles still images and simple motion effects into video.
-- The daily queue processes projects explicitly queued by the owner. It does not autonomously discover and verify daily topics.
-- Scheduled processing creates a draft for human review; it does not auto-publish.
-- YouTube upload requires the user's own Google OAuth desktop client and is subject to YouTube API quota and platform rules.
-- Live web research and automatic source verification are not yet integrated.
-- Initial installation requires internet access to download the local tools and models. After installation, the core script, voice and render pipeline can run locally.
+- This is not unlimited AI text-to-video. It turns still images/title cards into video with simple camera motion. The GTX 1650 4 GB and 8 GB RAM cannot realistically generate hours of high-quality AI video locally.
+- The small local model may not produce a full hour-long narration in one pass. Check script length and produce long documentaries as separate chapters/parts.
+- Live web research, automatic fact verification, autonomous daily topic discovery, licensed music sourcing and automatic public publishing are not implemented.
+- The daily queue only processes projects you explicitly queue. The PC must be awake and the Studio must remain running. It creates a draft for review and does not auto-publish.
+- YouTube upload requires the user's Google OAuth desktop client, explicit review/confirmation and is subject to YouTube API quota.
+- ComfyUI and its model are optional and are not installed by the one-click setup because of the GPU/RAM constraints.
 
-## Testing
+## Tests
 
-GitHub Actions runs Python compilation and unit tests on Windows and Ubuntu. The Windows job also parses the PowerShell installer for syntax errors. This verifies repository-level checks, not performance on the owner's individual PC; the first local launch still performs runtime checks.
+GitHub Actions checks Python syntax, unit tests and PowerShell installer syntax on Windows and Ubuntu. This is repository-level validation; the final real hardware installation and render test must still be run on the target PC.
 
-## Privacy and safety
+## Privacy and licensing
 
-Project data stays in the configured local workspace. Do not commit Google OAuth credentials, tokens, private source material or generated media. Review facts, media rights and the full rendered video before publishing.
+Project files, model files and local OAuth tokens are not stored in Git. Review the license of each Piper voice model and all imported/generated visual or audio assets before publishing. See [installation](docs/INSTALLATION.md), [ComfyUI](docs/COMFYUI.md) and [publishing](docs/PUBLISHING.md).
