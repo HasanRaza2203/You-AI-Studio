@@ -22,6 +22,10 @@ DEFAULT = {
         "height": 1080,
         "fps": 24,
     },
+    "audio": {
+        "background_music_file": "",
+        "music_volume": 0.12,
+    },
     "visuals": {
         "enabled": False,
         "comfyui_url": "http://127.0.0.1:8188",
