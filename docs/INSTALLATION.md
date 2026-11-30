@@ -18,7 +18,7 @@ The installer prefers `F:\\YouTubeAIStudio` for model and project data when F: e
 - FFmpeg for MP4 and SRT creation
 - Streamlit for the local dashboard
 
-The first launch starts Ollama if its local service is not already running. Keep the terminal window open while Studio runs.
+Before reporting success, the installer runs Python unit tests, checks local Ollama inference, synthesizes short Hindi and English voice samples, and renders a short MP4 with FFmpeg. If a runtime check fails, installation stops and reports the failing component. The first launch starts Ollama if its local service is not already running. Keep the terminal window open while Studio runs.
 
 ## Troubleshooting
 
