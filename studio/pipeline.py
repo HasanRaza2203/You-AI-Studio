@@ -188,14 +188,44 @@ Keep recurring character descriptions identical across all scene visual prompts.
     return folder / "script.md"
 
 
+def _split_narration(text, max_chars=1200):
+    """Split arbitrarily long narration into small, resumable Piper jobs."""
+    words = str(text or "").split()
+    chunks, current = [], []
+    current_length = 0
+    for word in words:
+        extra = len(word) + (1 if current else 0)
+        if current and current_length + extra > max_chars:
+            chunks.append(" ".join(current))
+            current, current_length = [], 0
+        current.append(word)
+        current_length += len(word) + (1 if len(current) > 1 else 0)
+    if current:
+        chunks.append(" ".join(current))
+    return chunks
+
+
+def _valid_wave(path):
+    import wave
+    try:
+        with wave.open(str(path), "rb") as wav:
+            return wav.getnframes() > 0 and wav.getnchannels() > 0
+    except (OSError, wave.Error, EOFError):
+        return False
+
+
 def generate_voice(cfg, workspace, project):
+    """Synthesize long narration in resumable chunks, then join losslessly as PCM WAV."""
+    import hashlib
+    import wave
+
     folder = Path(workspace) / "projects" / project["id"]
     narration_file = folder / "narration.txt"
     if not narration_file.is_file():
         raise RuntimeError("Generate the structured script first.")
     voice_settings = cfg["voice"]
     model_map = voice_settings.get("models", {})
-    model = model_map.get(project.get("language", ""), "") or voice_settings.get("piper_model", "")
+    model = model_map.get(project.get("language", "")) or voice_settings.get("piper_model", "")
     if not model or not Path(model).is_file():
         raise RuntimeError(
             f"No Piper voice model is configured for {project.get('language', 'this language')}. "
@@ -205,19 +235,70 @@ def generate_voice(cfg, workspace, project):
     if not Path(executable).is_file() and not shutil.which(executable):
         raise RuntimeError(f"Piper executable was not found: {executable}")
     narration = narration_file.read_text(encoding="utf-8")
+    chunks = _split_narration(narration)
+    if not chunks:
+        raise RuntimeError("The narration file is empty.")
+
+    segment_dir = folder / "voice_segments"
+    segment_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = segment_dir / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        manifest = {}
+    model_path = Path(model)
+    model_stat = model_path.stat()
+    model_identity = f"{model_path.resolve()}:{model_stat.st_size}:{model_stat.st_mtime_ns}"
+    chunk_records = []
+
+    for index, chunk in enumerate(chunks, 1):
+        digest = hashlib.sha256((model_identity + "\\0" + chunk).encode("utf-8")).hexdigest()
+        output_chunk = segment_dir / f"chunk_{index:06}.wav"
+        cached = manifest.get(str(index), {})
+        if cached.get("sha256") != digest or not _valid_wave(output_chunk):
+            temporary = segment_dir / f"chunk_{index:06}.tmp.wav"
+            if temporary.exists():
+                temporary.unlink()
+            subprocess.run(
+                [executable, "--model", str(model_path), "--output_file", str(temporary)],
+                input=chunk,
+                text=True,
+                encoding="utf-8",
+                check=True,
+                timeout=86400,
+            )
+            if not _valid_wave(temporary):
+                raise RuntimeError(f"Piper did not create valid audio for narration chunk {index}.")
+            temporary.replace(output_chunk)
+            manifest[str(index)] = {"sha256": digest, "file": output_chunk.name}
+            temp_manifest = manifest_path.with_suffix(".tmp")
+            temp_manifest.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+            temp_manifest.replace(manifest_path)
+        chunk_records.append(output_chunk)
+
     output = folder / "narration.wav"
-    if output.exists():
-        output.unlink()
-    subprocess.run(
-        [executable, "--model", model, "--output_file", str(output)],
-        input=narration,
-        text=True,
-        encoding="utf-8",
-        check=True,
-        timeout=86400,
-    )
-    if not output.is_file() or output.stat().st_size < 44:
-        raise RuntimeError("Piper did not create a valid WAV narration file.")
+    temporary_output = folder / "narration.tmp.wav"
+    with wave.open(str(chunk_records[0]), "rb") as first:
+        params = first.getparams()
+    with wave.open(str(temporary_output), "wb") as combined:
+        combined.setparams(params)
+        for index, chunk_path in enumerate(chunk_records, 1):
+            with wave.open(str(chunk_path), "rb") as part:
+                if (part.getnchannels(), part.getsampwidth(), part.getframerate(), part.getcomptype()) != (
+                    params.nchannels, params.sampwidth, params.framerate, params.comptype
+                ):
+                    raise RuntimeError(
+                        f"Piper audio format changed at chunk {index}; cannot safely join narration."
+                    )
+                while True:
+                    frames = part.readframes(65536)
+                    if not frames:
+                        break
+                    combined.writeframes(frames)
+    if not _valid_wave(temporary_output):
+        raise RuntimeError("The combined narration WAV is invalid.")
+    temporary_output.replace(output)
+    shutil.rmtree(segment_dir, ignore_errors=True)
     _invalidate_exports(workspace, project)
-    _save_meta(folder, {"status": "voice_ready"})
+    _save_meta(folder, {"status": "voice_ready", "voice_chunks": len(chunks)})
     return output
