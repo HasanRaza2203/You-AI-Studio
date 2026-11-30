@@ -227,6 +227,10 @@ def render_video(cfg, workspace, project):
     exports = Path(workspace) / "exports"
     exports.mkdir(parents=True, exist_ok=True)
     output = exports / f"{project['id']}.mp4"
+    subtitle_export = exports / f"{project['id']}.srt"
+    for stale in (output, subtitle_export):
+        if stale.exists():
+            stale.unlink()
     joined = segments / "joined_video.mp4"
     subprocess.run(
         [
@@ -269,6 +273,6 @@ def render_video(cfg, workspace, project):
     if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError("FFmpeg did not create a valid MP4 file.")
     subtitles = create_subtitles(workspace, project)
-    shutil.copy2(subtitles, exports / f"{project['id']}.srt")
+    shutil.copy2(subtitles, subtitle_export)
     shutil.rmtree(segments, ignore_errors=True)
     return output
