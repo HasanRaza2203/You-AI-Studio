@@ -26,7 +26,7 @@
 - [ ] Guaranteed character identity consistency across generated images
 - [ ] Automatic licensed music sourcing
 - [ ] Robust resumable render jobs, retries, notifications and crash recovery
-- [ ] Windows startup task so the local scheduler starts after reboot
+- [x] Windows Startup-folder shortcut to launch the local scheduler at sign-in
 - [ ] End-to-end test on the owner's actual PC
 
 ## Operating constraints
