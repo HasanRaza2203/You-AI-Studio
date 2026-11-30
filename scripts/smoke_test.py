@@ -1,8 +1,11 @@
 from pathlib import Path
 import json
 import os
+import sys
 import tempfile
 import requests
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from studio.projects import create_project
 from studio.pipeline import generate_voice
