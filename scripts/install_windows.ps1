@@ -159,7 +159,7 @@ cfg["voice"]["models"] = {"Hindi": os.environ["STUDIO_PIPER_MODEL"], "English": 
 cfg.setdefault("video", {})["ffmpeg_executable"] = os.environ["STUDIO_FFMPEG"]
 cfg.setdefault("visuals", {})["enabled"] = False
 cfg.setdefault("youtube", {})["enabled"] = False
-cfg.setdefault("scheduler", {})["enabled"] = False
+cfg.setdefault("scheduler", {})["enabled"] = True
 p.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
 '@ | & .\.venv\Scripts\python.exe -
   if ($LASTEXITCODE -ne 0) { throw "Could not write local configuration." }
