@@ -18,7 +18,7 @@ The installer prefers `F:\\YouTubeAIStudio` for model and project data when F: e
 - FFmpeg for MP4 and SRT creation
 - Streamlit for the local dashboard
 
-Before reporting success, the installer runs Python unit tests, checks local Ollama inference, synthesizes short Hindi and English voice samples, and renders a short MP4 with FFmpeg. If a runtime check fails, installation stops and reports the failing component. The first launch starts Ollama if its local service is not already running. Keep the terminal window open while Studio runs.
+Before reporting success, the installer runs Python unit tests, checks local Ollama inference, synthesizes short Hindi and English voice samples, and renders a short MP4 with FFmpeg. If a runtime check fails, installation stops and reports the failing component. The installer also creates a Startup-folder shortcut so Studio and its daily scheduler launch when you sign in. Remove `You-AI-Studio.lnk` from the Windows Startup folder to disable auto-start. The first launch starts Ollama if its local service is not already running. Keep the terminal window open while Studio runs.
 
 ## Troubleshooting
 
