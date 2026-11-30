@@ -7,6 +7,7 @@ from studio.pipeline import generate_script, generate_voice
 from studio.media import render_video, create_subtitles
 from studio.youtube import upload_video
 from studio.scheduler import start_scheduler
+from studio.comfyui import generate_scene_images
 
 st.set_page_config(page_title="You-AI-Studio", page_icon="🎬", layout="wide")
 st.title("🎬 You-AI-Studio")
@@ -84,6 +85,13 @@ elif page == "Production":
                 except Exception as e: st.error(str(e))
         with col2:
             st.markdown("**Scene artwork**")
+            if st.button("Generate all scene images with ComfyUI", use_container_width=True, disabled=not cfg["visuals"]["enabled"]):
+                try:
+                    with st.spinner("ComfyUI is generating scene artwork..."):
+                        generated = generate_scene_images(cfg, workspace, p)
+                    st.success(f"Generated {len(generated)} scene images.")
+                    st.rerun()
+                except Exception as e: st.error(str(e))
             scene_path = folder / "scenes.json"
             if scene_path.exists():
                 scenes = json.loads(scene_path.read_text(encoding="utf-8")).get("scenes", [])
@@ -132,6 +140,13 @@ elif page == "Settings":
     piper = st.text_input("Piper executable", cfg["voice"]["piper_executable"])
     voice = st.text_input("Piper ONNX model path", cfg["voice"]["piper_model"])
     ffmpeg = st.text_input("FFmpeg executable", cfg["video"]["ffmpeg_executable"])
+    st.subheader("AI scene artwork (optional ComfyUI)")
+    comfy_enabled = st.checkbox("Enable ComfyUI image generation", value=cfg["visuals"]["enabled"])
+    comfy_url = st.text_input("ComfyUI URL", cfg["visuals"]["comfyui_url"])
+    workflow_file = st.text_input("ComfyUI API workflow JSON path", cfg["visuals"]["workflow_file"])
+    prompt_node = st.text_input("Positive prompt node ID", cfg["visuals"]["prompt_node_id"])
+    prompt_key = st.text_input("Prompt input field", cfg["visuals"]["prompt_input_key"])
+    st.caption("Export a workflow in ComfyUI API format and identify its positive-prompt node and input field.")
     st.subheader("Daily local processing")
     sched_enabled = st.checkbox("Enable daily queue processing", value=cfg["scheduler"]["enabled"])
     sched_time = st.text_input("Daily time (24-hour HH:MM)", cfg["scheduler"]["daily_time"])
@@ -150,6 +165,7 @@ elif page == "Settings":
             cfg["voice"].update(piper_executable=piper, piper_model=voice)
             cfg["video"]["ffmpeg_executable"] = ffmpeg
             cfg["scheduler"].update(enabled=sched_enabled, daily_time=sched_time, timezone=sched_zone)
+            cfg["visuals"].update(enabled=comfy_enabled, comfyui_url=comfy_url, workflow_file=workflow_file, prompt_node_id=prompt_node, prompt_input_key=prompt_key)
             cfg["youtube"].update(enabled=enabled, client_secrets_file=secrets, privacy_status=privacy)
             save_config(cfg)
             st.success("Saved. Restart Studio to apply scheduler/timezone changes.")
