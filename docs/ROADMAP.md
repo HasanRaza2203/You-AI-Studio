@@ -1,25 +1,28 @@
 # Roadmap and implementation status
 
-## Implemented in the current repository
-- [x] Local Streamlit dashboard and project storage
-- [x] Structured scene-script generation through local Ollama
-- [x] Offline narration through Piper
-- [x] Optional ComfyUI API workflow integration for per-scene still images
-- [x] Per-scene artwork import when using an external image tool
-- [x] FFmpeg scene assembly with pan/zoom and title-card fallbacks
-- [x] SRT subtitle sidecar generation
-- [x] Optional user-triggered YouTube upload with Google OAuth
-- [x] Daily local processing of projects explicitly placed in the queue
-- [x] Windows setup scripts and basic automated tests
+## Implemented in repository
+- [x] Local Streamlit dashboard and project library
+- [x] Windows one-click installer and launcher
+- [x] Local Ollama script generation
+- [x] Offline Hindi and English Piper narration
+- [x] One-click script → voice → video draft
+- [x] Scene image upload
+- [x] Optional ComfyUI API workflow integration for still images
+- [x] FFmpeg video assembly with pan/zoom and title-card fallback
+- [x] SRT subtitles scaled to narration duration
+- [x] Daily local queue for projects explicitly queued by the owner
+- [x] Optional user-triggered YouTube upload after review
+- [x] Unit tests and Windows/Ubuntu GitHub Actions checks
 
-## Still required for a truly hands-off studio
-- [ ] Autonomous topic discovery and reliable source-backed web research
-- [ ] Automatic licensed music selection and mixing
-- [ ] Advanced scene timing aligned to spoken narration
-- [ ] Robust resumable job database, retries, alerts and crash recovery
-- [ ] Character consistency controls and reusable character reference library
-- [ ] Full end-to-end testing on the target Windows PC
-- [ ] YouTube scheduled publishing workflow with channel-specific checks
+## Not implemented yet
+- [ ] Automatic topic discovery and reliable source-backed web research
+- [ ] Automated factual verification and citation tracking
+- [ ] Long-documentary script generation in resumable chapters
+- [ ] Automatic licensed music selection and audio mixing
+- [ ] Consistent character reference library and character-preserving image generation
+- [ ] Robust resumable jobs, retries, alerts and crash recovery
+- [ ] Windows startup service for unattended daily processing
+- [ ] End-to-end test on the owner's actual PC
 
-## Safety and operating limits
-The local PC must be powered on and the Studio running for scheduled jobs. The daily queue worker creates a draft render for review; it does not auto-publish. Local model output can be inaccurate: independently verify every claim and use properly licensed assets. ComfyUI needs its own installed model and API-format workflow. YouTube API quota and platform requirements still apply.
+## Operating constraints
+The target PC has 8 GB RAM and a GTX 1650 4 GB. This version creates video from still images/title cards with simple motion; it is not unlimited generative text-to-video. The PC must be awake and Studio running for its daily queue. Scheduled work creates a draft for human review and never silently publishes. Model output may contain errors; verify claims and media rights.
