@@ -1,40 +1,34 @@
-# Windows one-click installation
+# Windows installation
 
-## Requirements
+## One-click setup
 
-- Windows 10/11, 64-bit
-- Internet connection for the first installation
-- Windows Package Manager (`winget`), normally provided by Microsoft's App Installer
-- Several GB of free SSD space for Ollama, the local language model, FFmpeg and voice files
-
-No administrator-level manual installation of Python, FFmpeg, Ollama or Piper should be necessary when winget is available. The installer may display Windows package/security prompts.
-
-## Install
-
-1. Extract the GitHub ZIP.
-2. Double-click `INSTALL.bat` in the repository root.
-3. Wait for the installer to finish downloading and configuring local components.
+1. Download the project ZIP from the repository and extract it.
+2. Double-click `INSTALL.bat`.
+3. Wait for Python 3.11, app packages, FFmpeg, Ollama, the Qwen 2.5 1.5B model, Piper and Hindi/English voices to install.
 4. Double-click `START.bat`.
 
-The installer creates a Python virtual environment, installs requirements and Piper, downloads FFmpeg essentials, installs Ollama, pulls `qwen2.5:1.5b`, downloads Hindi and English Piper voices, and writes local configuration.
+Initial setup requires internet and several GB of free storage. `winget` is required only when Python 3.11 or Ollama is not already installed. If winget is missing, install/update Microsoft's App Installer and retry.
 
-If the F: drive exists, project data is placed in `F:\\YouTubeAIStudio`; otherwise it is placed in the user's profile folder under `YouTubeAIStudio`.
+The installer prefers `F:\\YouTubeAIStudio` for model and project data when F: exists; otherwise it uses `%USERPROFILE%\\YouTubeAIStudio`. The app's virtual environment stays inside the extracted repository.
 
-If installation reports that Python or Ollama was installed but cannot yet be found, restart Windows once and double-click `INSTALL.bat` again. The installer reuses downloaded files and the existing virtual environment.
+## What runs locally
 
-## Start
+- Ollama with `qwen2.5:1.5b` for scripts
+- Piper TTS with Hindi and English ONNX voices
+- FFmpeg for MP4 and SRT creation
+- Streamlit for the local dashboard
 
-Double-click `START.bat`. The app opens locally in the browser. Keep the terminal window open while using the studio.
+The first launch starts Ollama if its local service is not already running. Keep the terminal window open while Studio runs.
 
-## Hardware profile
+## Troubleshooting
 
-The default model is `qwen2.5:1.5b`, selected for an 8 GB RAM PC. ComfyUI is disabled by default. It is an optional advanced feature and may be too demanding for a GTX 1650 4 GB system.
+- If Python/Ollama installation finishes but the command is not detected, restart Windows and run INSTALL.bat again.
+- If a download is interrupted, run INSTALL.bat again; existing valid downloads are reused.
+- If the model cannot be downloaded, check the internet connection and free disk space, then rerun INSTALL.bat.
+- If Studio reports a missing runtime, run INSTALL.bat again and check the Dashboard system status.
 
-## Known limitations
+## Hardware limits
 
-- Still-image generation requires optional ComfyUI setup or manually imported images.
-- The renderer uses still images, pan/zoom and title-card placeholders; it is not unlimited AI text-to-video.
-- Live source-backed research is not yet implemented.
-- Daily scheduled processing only handles projects the owner explicitly queues, and produces a draft for review.
-- YouTube upload is optional, requires Google OAuth credentials, and remains subject to API quota.
-- The local PC must remain on and the app running for local scheduled processing.
+The default configuration is for an Intel i5-10500, 8 GB RAM and GTX 1650 4 GB. The compact language model is CPU/GPU local inference; Piper and FFmpeg are local. Long scripts and 1080p rendering may take substantial time. Close unnecessary applications during large jobs.
+
+This version renders still images/title cards with pan/zoom. It does not generate unlimited AI video. The optional ComfyUI integration requires separate installation and a compatible workflow/model, and may be slow or fail on 4 GB VRAM.
