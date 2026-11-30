@@ -38,6 +38,7 @@ DEFAULT = {
         "enabled": False,
         "client_secrets_file": "",
         "privacy_status": "private",
+        "auto_upload_queued": False,
     },
     "scheduler": {
         "enabled": False,
