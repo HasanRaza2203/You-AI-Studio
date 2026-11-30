@@ -159,6 +159,10 @@ elif page == "Production":
                 try:
                     with st.spinner("ComfyUI is generating still images..."):
                         generated = generate_scene_images(cfg, workspace, project)
+                    for extension in ("mp4", "srt"):
+                        stale = workspace / "exports" / f"{project['id']}.{extension}"
+                        if stale.exists():
+                            stale.unlink()
                     st.success(f"Generated {len(generated)} images.")
                     st.rerun()
                 except Exception as error:
@@ -180,6 +184,10 @@ elif page == "Production":
                         asset_dir.mkdir(exist_ok=True)
                         extension = Path(uploaded.name).suffix.lower()
                         (asset_dir / f"scene_{index:03}{extension}").write_bytes(uploaded.getvalue())
+                        for output_extension in ("mp4", "srt"):
+                            stale = workspace / "exports" / f"{project['id']}.{output_extension}"
+                            if stale.exists():
+                                stale.unlink()
                         st.success(f"Saved image for scene {index}.")
             else:
                 st.info("Generate the script to create scene visual prompts.")
