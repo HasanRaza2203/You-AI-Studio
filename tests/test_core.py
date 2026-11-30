@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from PIL import Image
 
 from studio.config import _merge, DEFAULT
@@ -261,6 +261,57 @@ class StudioCoreTests(unittest.TestCase):
             second_attempt = calls[first_attempt_count:]
             self.assertFalse(any(Path(call[-1]).name == "segment_0001.tmp.mp4" for call in second_attempt))
             self.assertTrue((Path(tmp) / "exports" / f"{project['id']}.mp4").is_file())
+
+
+    def test_topic_script_generation_continues_in_sections_and_resumes(self):
+        def model_response(prefix, word_count=300):
+            narration = " ".join(f"{prefix}{index}" for index in range(word_count))
+            payload = {
+                "opening_hook": "A documentary begins.",
+                "research_checklist": ["Verify names and dates."],
+                "scenes": [{
+                    "title": f"Section {prefix}",
+                    "narration": narration,
+                    "visual_prompt": "Documentary still image",
+                    "on_screen_text": "Documentary",
+                    "duration_seconds": 120,
+                }],
+                "closing": "The documentary ends.",
+            }
+            return Mock(json=lambda: {"response": json.dumps(payload)})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = create_project(tmp, "Long topic script", "A long documentary topic", "English", 4)
+            cfg = {
+                "ai": {
+                    "ollama_url": "http://127.0.0.1:11434",
+                    "ollama_model": "qwen2.5:1.5b",
+                    "timeout_seconds": 30,
+                }
+            }
+            with patch(
+                "studio.pipeline.requests.post",
+                side_effect=[model_response("first"), RuntimeError("simulated interruption")],
+            ) as first_attempt:
+                with self.assertRaises(RuntimeError):
+                    generate_script(cfg, tmp, project)
+            self.assertEqual(first_attempt.call_count, 2)
+
+            folder = Path(tmp) / "projects" / project["id"]
+            partial = json.loads((folder / "scenes.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(partial["scenes"]), 1)
+            meta = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+            self.assertFalse(meta["script_generation_complete"])
+
+            with patch("studio.pipeline.requests.post", return_value=model_response("second")) as resumed:
+                result = generate_script(cfg, tmp, project)
+            resumed.assert_called_once()
+            self.assertTrue(result.is_file())
+            final_data = json.loads((folder / "scenes.json").read_text(encoding="utf-8"))
+            final_meta = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(final_data["scenes"]), 2)
+            self.assertTrue(final_meta["script_generation_complete"])
+            self.assertGreaterEqual(final_meta["narration_word_count"], 520)
 
 if __name__ == "__main__":
     unittest.main()
