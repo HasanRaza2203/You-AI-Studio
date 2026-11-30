@@ -49,7 +49,7 @@ Keep narration natural and ready for text-to-speech. Keep the JSON concise and v
             "prompt": prompt,
             "stream": False,
             "format": "json",
-            "options": {"temperature": 0.45, "num_ctx": 4096},
+            "options": {"temperature": 0.45, "num_ctx": 4096, "num_predict": 3072},
         },
         timeout=cfg["ai"]["timeout_seconds"],
     )
@@ -113,7 +113,16 @@ Keep narration natural and ready for text-to-speech. Keep the JSON concise and v
         ])
     markdown.extend(["", "## Closing", "", data.get("closing", "")])
     (folder / "script.md").write_text("\n".join(markdown), encoding="utf-8")
-    _save_meta(folder, {"status": "script_ready", "scene_count": len(scenes)})
+    estimated_minutes = round(len(narration.split()) / 130, 1)
+    _save_meta(
+        folder,
+        {
+            "status": "script_ready",
+            "scene_count": len(scenes),
+            "narration_word_count": len(narration.split()),
+            "estimated_script_minutes": estimated_minutes,
+        },
+    )
     return folder / "script.md"
 
 
