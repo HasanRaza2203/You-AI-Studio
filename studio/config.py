@@ -9,7 +9,9 @@ DEFAULT = {
     "ai": {"ollama_url": "http://127.0.0.1:11434", "ollama_model": "qwen2.5:3b", "timeout_seconds": 900},
     "voice": {"piper_executable": "piper", "piper_model": ""},
     "video": {"ffmpeg_executable": "ffmpeg", "width": 1920, "height": 1080, "fps": 30},
-    "visuals": {"comfyui_url": "http://127.0.0.1:8188", "enabled": False},
+    "visuals": {"enabled": False, "comfyui_url": "http://127.0.0.1:8188",
+                "workflow_file": "", "prompt_node_id": "", "prompt_input_key": "text",
+                "timeout_seconds": 1200},
     "youtube": {"enabled": False, "client_secrets_file": "", "privacy_status": "private"},
     "scheduler": {"enabled": False, "daily_time": "08:00", "timezone": "Asia/Kolkata"},
 }
