@@ -29,6 +29,6 @@ Before reporting success, the installer runs Python unit tests, checks local Oll
 
 ## Hardware limits
 
-The default configuration is for an Intel i5-10500, 8 GB RAM and GTX 1650 4 GB. The compact language model is CPU/GPU local inference; Piper and FFmpeg are local. Long scripts and 1080p rendering may take substantial time. Close unnecessary applications during large jobs.
+The default configuration is for an Intel i5-10500, 8 GB RAM and GTX 1650 4 GB. The compact language model is CPU/GPU local inference; Piper and FFmpeg are local. Topic-based scripts are generated in sequential sections with checkpoints; supplied scripts are split into scenes. Long narration is synthesized in chunks and video is rendered scene-by-scene with checkpoints, so interrupted jobs can reuse completed work. The small local model may be slow or repetitive on very long scripts and does not perform live research or fact verification. 1080p rendering may take substantial time. Close unnecessary applications during large jobs. There is no fixed total video-duration cap for supplied scripts, but storage, runtime and hardware remain finite.
 
 This version renders still images/title cards with pan/zoom. It does not generate unlimited AI video. The optional ComfyUI integration requires separate installation and a compatible workflow/model, and may be slow or fail on 4 GB VRAM.

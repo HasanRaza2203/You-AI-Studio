@@ -119,6 +119,13 @@ elif page == "Production":
             f"Target {project['target_minutes']} minutes · "
             f"{'9:16 vertical' if project.get('video_format') == 'short_vertical' else '16:9 landscape'}"
         )
+        progress_path = folder / "render_progress.json"
+        if progress_path.is_file():
+            progress = json.loads(progress_path.read_text(encoding="utf-8"))
+            st.info(
+                f"Saved render checkpoint: {progress.get('completed_segments', 0)} of "
+                f"{progress.get('total_segments', 0)} scenes completed. Retry production to resume."
+            )
         if project.get("youtube_url"):
             st.success(f"Uploaded: {project['youtube_url']}")
         if project.get("estimated_script_minutes") is not None:
@@ -384,7 +391,7 @@ elif page == "Help":
 5. Piper creates offline narration, and FFmpeg assembles your scene images/title cards, motion, subtitles and optional local music into an MP4.
 6. Review the script, factual claims, video and media rights before publishing.
 
-The first install needs internet to download software and models. Afterward, the main production pipeline runs locally. This is not unlimited generative text-to-video: the GTX 1650 4 GB and 8 GB RAM profile uses still images and simple camera motion. ComfyUI still-image generation is optional and requires separate setup. Live web research and autonomous topic discovery are not included.
+The first install needs internet to download software and models. Afterward, the main production pipeline runs locally. Supplied scripts can be very long: offline narration is synthesized in chunks and rendering is checkpointed by scene so interrupted jobs can resume. There is no fixed total video-duration cap, but storage, runtime and hardware are finite. This is not generative text-to-video: the GTX 1650 4 GB and 8 GB RAM profile uses still images and simple camera motion. ComfyUI still-image generation is optional and requires separate setup. Live web research and autonomous topic discovery are not included.
 
 For daily automation, enable the local scheduler and queue projects. The PC must remain awake and Studio must remain running. If you also enable YouTube and authorize it once in Settings, you may opt into automatic uploading of queued projects using your chosen privacy setting.
         """

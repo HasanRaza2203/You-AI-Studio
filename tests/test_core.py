@@ -2,13 +2,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, Mock
 from PIL import Image
 
 from studio.config import _merge, DEFAULT
 from studio.projects import create_project, list_projects
-from studio.media import create_subtitles, _make_title_card, _video_dimensions
-from studio.pipeline import generate_script
+from studio.media import create_subtitles, render_video, _make_title_card, _video_dimensions
+from studio.pipeline import generate_script, generate_voice, _split_narration
 from studio.production import produce_project
 from studio.scheduler import process_queued_projects
 
@@ -172,6 +172,146 @@ class StudioCoreTests(unittest.TestCase):
             self.assertEqual(meta["status"], "failed")
             self.assertEqual(meta["last_error"], "test failure")
 
+
+
+    def test_long_narration_splits_without_a_total_length_cap(self):
+        source = " ".join(f"word{i}" for i in range(12000))
+        chunks = _split_narration(source)
+        self.assertGreater(len(chunks), 1)
+        self.assertTrue(all(len(chunk) <= 1200 for chunk in chunks))
+        self.assertEqual(" ".join(chunks).split(), source.split())
+
+    def test_piper_voice_generation_uses_resumable_chunks(self):
+        import wave
+        with tempfile.TemporaryDirectory() as tmp:
+            project = create_project(tmp, "Long voice", "Topic", "English", 1)
+            folder = Path(tmp) / "projects" / project["id"]
+            (folder / "narration.txt").write_text(" ".join(["long narration"] * 500), encoding="utf-8")
+            model = Path(tmp) / "voice.onnx"
+            model.write_bytes(b"model")
+            piper = Path(tmp) / "piper.exe"
+            piper.write_bytes(b"stub")
+            calls = []
+
+            def fake_piper(args, **kwargs):
+                calls.append(args)
+                output_path = Path(args[args.index("--output_file") + 1])
+                with wave.open(str(output_path), "wb") as wav:
+                    wav.setnchannels(1)
+                    wav.setsampwidth(2)
+                    wav.setframerate(16000)
+                    wav.writeframes(b"\x00\x00" * 1600)
+
+            cfg = {
+                "voice": {
+                    "piper_executable": str(piper),
+                    "models": {"English": str(model)},
+                }
+            }
+            with patch("studio.pipeline.subprocess.run", side_effect=fake_piper):
+                output = generate_voice(cfg, tmp, project)
+            self.assertGreater(len(calls), 1)
+            self.assertTrue(output.is_file())
+            with wave.open(str(output), "rb") as wav:
+                self.assertEqual(wav.getnframes(), 1600 * len(calls))
+            self.assertFalse((folder / "voice_segments").exists())
+
+    def test_render_resumes_completed_segments_after_interruption(self):
+        import subprocess
+        import wave
+        with tempfile.TemporaryDirectory() as tmp:
+            project = create_project(tmp, "Resumable render", "Topic", "English", 1)
+            folder = Path(tmp) / "projects" / project["id"]
+            (folder / "scenes.json").write_text(json.dumps({
+                "opening_hook": "",
+                "scenes": [
+                    {"title": "First", "narration": "First scene", "duration_seconds": 5},
+                    {"title": "Second", "narration": "Second scene", "duration_seconds": 5},
+                ],
+                "closing": "",
+            }), encoding="utf-8")
+            with wave.open(str(folder / "narration.wav"), "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(16000)
+                wav.writeframes(b"\x00\x00" * 16000 * 2)
+
+            calls = []
+            fail_second_once = {"value": True}
+
+            def fake_ffmpeg(args, **kwargs):
+                calls.append(args)
+                target = Path(args[-1])
+                if target.name == "segment_0002.tmp.mp4" and fail_second_once["value"]:
+                    fail_second_once["value"] = False
+                    raise subprocess.CalledProcessError(1, args)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"rendered")
+
+            cfg = {"video": {
+                "ffmpeg_executable": __import__("sys").executable,
+                "width": 640, "height": 360, "fps": 10,
+            }}
+            with patch("studio.media.subprocess.run", side_effect=fake_ffmpeg):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    render_video(cfg, tmp, project)
+                first_attempt_count = len(calls)
+                render_video(cfg, tmp, project)
+
+            second_attempt = calls[first_attempt_count:]
+            self.assertFalse(any(Path(call[-1]).name == "segment_0001.tmp.mp4" for call in second_attempt))
+            self.assertTrue((Path(tmp) / "exports" / f"{project['id']}.mp4").is_file())
+
+
+    def test_topic_script_generation_continues_in_sections_and_resumes(self):
+        def model_response(prefix, word_count=300):
+            narration = " ".join(f"{prefix}{index}" for index in range(word_count))
+            payload = {
+                "opening_hook": "A documentary begins.",
+                "research_checklist": ["Verify names and dates."],
+                "scenes": [{
+                    "title": f"Section {prefix}",
+                    "narration": narration,
+                    "visual_prompt": "Documentary still image",
+                    "on_screen_text": "Documentary",
+                    "duration_seconds": 120,
+                }],
+                "closing": "The documentary ends.",
+            }
+            return Mock(json=lambda: {"response": json.dumps(payload)})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            project = create_project(tmp, "Long topic script", "A long documentary topic", "English", 4)
+            cfg = {
+                "ai": {
+                    "ollama_url": "http://127.0.0.1:11434",
+                    "ollama_model": "qwen2.5:1.5b",
+                    "timeout_seconds": 30,
+                }
+            }
+            with patch(
+                "studio.pipeline.requests.post",
+                side_effect=[model_response("first"), RuntimeError("simulated interruption")],
+            ) as first_attempt:
+                with self.assertRaises(RuntimeError):
+                    generate_script(cfg, tmp, project)
+            self.assertEqual(first_attempt.call_count, 2)
+
+            folder = Path(tmp) / "projects" / project["id"]
+            partial = json.loads((folder / "scenes.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(partial["scenes"]), 1)
+            meta = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+            self.assertFalse(meta["script_generation_complete"])
+
+            with patch("studio.pipeline.requests.post", return_value=model_response("second")) as resumed:
+                result = generate_script(cfg, tmp, project)
+            resumed.assert_called_once()
+            self.assertTrue(result.is_file())
+            final_data = json.loads((folder / "scenes.json").read_text(encoding="utf-8"))
+            final_meta = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(final_data["scenes"]), 2)
+            self.assertTrue(final_meta["script_generation_complete"])
+            self.assertGreaterEqual(final_meta["narration_word_count"], 520)
 
 if __name__ == "__main__":
     unittest.main()

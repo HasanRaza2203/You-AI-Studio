@@ -53,6 +53,7 @@ def create_project(
         "character_bible": str(character_bible or "").strip(),
         "video_format": video_format,
         "status": "created",
+        "script_generation_complete": False,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     (folder / "project.json").write_text(

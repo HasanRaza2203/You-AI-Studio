@@ -3,6 +3,7 @@ import json
 import shutil
 import subprocess
 import wave
+import hashlib
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -178,6 +179,27 @@ def render_video(cfg, workspace, project):
     concat_file = segments / "concat.txt"
     entries = []
 
+    manifest_path = segments / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        manifest = {}
+    progress_path = folder / "render_progress.json"
+    total_segments = len(blocks)
+
+    def save_progress(completed, current):
+        temp_progress = progress_path.with_suffix(".tmp")
+        temp_progress.write_text(
+            json.dumps({
+                "completed_segments": completed,
+                "total_segments": total_segments,
+                "current_segment": current,
+                "status": "rendering",
+            }, indent=2),
+            encoding="utf-8",
+        )
+        temp_progress.replace(progress_path)
+
     for block_number, block in enumerate(blocks, 1):
         duration = max(0.5, block["duration"])
         segment = segments / f"segment_{block_number:04}.mp4"
@@ -199,6 +221,25 @@ def render_video(cfg, workspace, project):
             image = None
             card_title = project["title"] if block["kind"] == "opening" else "Thank you for watching"
 
+        image_digest = hashlib.sha256(image.read_bytes()).hexdigest() if image else "generated-title-card"
+        fingerprint_payload = {
+            "block": block,
+            "title": card_title,
+            "image": image_digest,
+            "width": width,
+            "height": height,
+            "fps": fps,
+            "ffmpeg": str(ffmpeg),
+        }
+        fingerprint = hashlib.sha256(
+            json.dumps(fingerprint_payload, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")
+        ).hexdigest()
+        cached = manifest.get(str(block_number), {})
+        if cached.get("fingerprint") == fingerprint and segment.is_file() and segment.stat().st_size > 0:
+            entries.append(f"file '{_concat_escape(segment)}'")
+            save_progress(block_number, block_number)
+            continue
+
         if image is None:
             image = segments / f"card_{block_number:04}.png"
             _make_title_card(image, card_title, width, height)
@@ -210,34 +251,46 @@ def render_video(cfg, workspace, project):
             f"s={width}x{height}:fps={fps},format=yuv420p"
         )
         frames = max(1, round(duration * fps))
+        temporary_segment = segments / f"segment_{block_number:04}.tmp.mp4"
+        if temporary_segment.exists():
+            temporary_segment.unlink()
+        save_progress(block_number - 1, block_number)
         subprocess.run(
             [
                 ffmpeg, "-y", "-loop", "1", "-framerate", str(fps), "-i", str(image),
                 "-t", f"{duration:.3f}", "-vf", vf,
                 "-frames:v", str(frames), "-an",
                 "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
-                "-threads", "2", "-pix_fmt", "yuv420p", str(segment),
+                "-threads", "2", "-pix_fmt", "yuv420p", str(temporary_segment),
             ],
             check=True,
             timeout=max(900, int(duration * 45)),
         )
+        if not temporary_segment.is_file() or temporary_segment.stat().st_size == 0:
+            raise RuntimeError(f"FFmpeg failed to create render segment {block_number}.")
+        temporary_segment.replace(segment)
+        manifest[str(block_number)] = {"fingerprint": fingerprint, "file": segment.name}
+        temp_manifest = manifest_path.with_suffix(".tmp")
+        temp_manifest.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        temp_manifest.replace(manifest_path)
         entries.append(f"file '{_concat_escape(segment)}'")
+        save_progress(block_number, block_number)
 
     concat_file.write_text("\n".join(entries), encoding="utf-8")
     exports = Path(workspace) / "exports"
     exports.mkdir(parents=True, exist_ok=True)
     output = exports / f"{project['id']}.mp4"
     subtitle_export = exports / f"{project['id']}.srt"
-    for stale in (output, subtitle_export):
-        if stale.exists():
-            stale.unlink()
+    temporary_output = exports / f"{project['id']}.tmp.mp4"
     joined = segments / "joined_video.mp4"
+    if temporary_output.exists():
+        temporary_output.unlink()
     subprocess.run(
         [
             ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
             "-an", "-c:v", "copy", str(joined),
         ],
-        check=True, timeout=86400,
+        check=True, timeout=max(86400, int(audio_duration * 10)),
     )
     music_file = str(cfg.get("audio", {}).get("background_music_file", "") or "").strip()
     if music_file:
@@ -256,9 +309,9 @@ def render_video(cfg, workspace, project):
                 "[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
                 "-map", "0:v:0", "-map", "[aout]", "-c:v", "copy",
                 "-c:a", "aac", "-b:a", "160k", "-shortest",
-                "-movflags", "+faststart", str(output),
+                "-movflags", "+faststart", str(temporary_output),
             ],
-            check=True, timeout=14400,
+            check=True, timeout=max(14400, int(audio_duration * 10)),
         )
     else:
         subprocess.run(
@@ -266,13 +319,16 @@ def render_video(cfg, workspace, project):
                 ffmpeg, "-y", "-i", str(joined), "-i", str(audio),
                 "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
                 "-c:a", "aac", "-b:a", "128k", "-shortest",
-                "-movflags", "+faststart", str(output),
+                "-movflags", "+faststart", str(temporary_output),
             ],
-            check=True, timeout=14400,
+            check=True, timeout=max(14400, int(audio_duration * 10)),
         )
-    if not output.is_file() or output.stat().st_size == 0:
+    if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
         raise RuntimeError("FFmpeg did not create a valid MP4 file.")
     subtitles = create_subtitles(workspace, project)
     shutil.copy2(subtitles, subtitle_export)
+    temporary_output.replace(output)
     shutil.rmtree(segments, ignore_errors=True)
+    if progress_path.exists():
+        progress_path.unlink()
     return output
