@@ -20,6 +20,9 @@ def process_queued_projects(cfg, workspace):
         try:
             if not (folder / "script.md").exists(): generate_script(cfg, workspace, project)
             if not (folder / "narration.wav").exists(): generate_voice(cfg, workspace, project)
+            if cfg.get("visuals", {}).get("enabled", False):
+                from studio.comfyui import generate_scene_images
+                generate_scene_images(cfg, workspace, project)
             render_video(cfg, workspace, project)
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             meta["status"] = "rendered_review_required"
