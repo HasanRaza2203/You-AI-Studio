@@ -52,16 +52,21 @@ Keep narration natural and ready for text-to-speech. Keep the JSON concise and v
         scenes = data.get("scenes", [])
         if not isinstance(scenes, list) or not scenes:
             raise ValueError("The model returned no scenes.")
+        data["opening_hook"] = str(data.get("opening_hook") or "").strip()
+        data["closing"] = str(data.get("closing") or "").strip()
+        checks = data.get("research_checklist", [])
+        if not isinstance(checks, list):
+            raise ValueError("Research checklist must be a list.")
+        data["research_checklist"] = [str(item) for item in checks if str(item).strip()]
         for index, scene in enumerate(scenes, 1):
             if not isinstance(scene, dict):
                 raise ValueError("A scene was not a JSON object.")
-            scene.setdefault("title", f"Scene {index}")
-            scene.setdefault("narration", "")
-            scene.setdefault("visual_prompt", "")
-            scene.setdefault("on_screen_text", "")
-            scene.setdefault("duration_seconds", 30)
-            scene["duration_seconds"] = max(5, min(600, int(scene["duration_seconds"])))
-            if not str(scene["narration"]).strip():
+            scene["title"] = str(scene.get("title") or f"Scene {index}").strip()
+            scene["narration"] = str(scene.get("narration") or "").strip()
+            scene["visual_prompt"] = str(scene.get("visual_prompt") or "").strip()
+            scene["on_screen_text"] = str(scene.get("on_screen_text") or "").strip()
+            scene["duration_seconds"] = max(5, min(600, int(scene.get("duration_seconds", 30))))
+            if not scene["narration"]:
                 raise ValueError(f"Scene {index} has no narration.")
     except (json.JSONDecodeError, ValueError, TypeError, AttributeError):
         raise RuntimeError(
@@ -83,6 +88,9 @@ Keep narration natural and ready for text-to-speech. Keep the JSON concise and v
     if not narration:
         raise RuntimeError("The model returned an empty narration.")
     (folder / "narration.txt").write_text(narration, encoding="utf-8")
+    stale_audio = folder / "narration.wav"
+    if stale_audio.exists():
+        stale_audio.unlink()
 
     markdown = [f"# {project['title']}", "", "## Research checks"]
     markdown.extend(f"- [ ] {item}" for item in data.get("research_checklist", []))
