@@ -240,6 +240,8 @@ def render_video(cfg, workspace, project):
         ],
         check=True, timeout=14400,
     )
+    if not output.is_file() or output.stat().st_size == 0:
+        raise RuntimeError("FFmpeg did not create a valid MP4 file.")
     subtitles = create_subtitles(workspace, project)
     shutil.copy2(subtitles, exports / f"{project['id']}.srt")
     return output
