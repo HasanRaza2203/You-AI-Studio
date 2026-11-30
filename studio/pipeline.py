@@ -214,7 +214,7 @@ def generate_voice(cfg, workspace, project):
         text=True,
         encoding="utf-8",
         check=True,
-        timeout=7200,
+        timeout=86400,
     )
     if not output.is_file() or output.stat().st_size < 44:
         raise RuntimeError("Piper did not create a valid WAV narration file.")
