@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import re
 import subprocess
 import shutil
 import requests
@@ -20,11 +21,65 @@ def _invalidate_exports(workspace, project):
             old_file.unlink()
 
 
+def _split_source_script(text, max_words=110):
+    sentences = re.split(r"(?<=[.!?।])\s+", str(text).strip())
+    chunks, current, count = [], [], 0
+    for sentence in sentences:
+        words = sentence.split()
+        if not words:
+            continue
+        if len(words) > max_words:
+            if current:
+                chunks.append(" ".join(current))
+                current, count = [], 0
+            for start in range(0, len(words), max_words):
+                chunks.append(" ".join(words[start:start + max_words]))
+            continue
+        if current and count + len(words) > max_words:
+            chunks.append(" ".join(current))
+            current, count = [], 0
+        current.append(sentence)
+        count += len(words)
+    if current:
+        chunks.append(" ".join(current))
+    return chunks
+
+
 def generate_script(cfg, workspace, project):
-    prompt = f"""Create a fact-conscious documentary script in {project['language']}.
+    source_script = str(project.get("source_script") or "").strip()
+    if source_script:
+        chunks = _split_source_script(source_script)
+        character_bible = project.get("character_bible", "").strip()
+        scenes = []
+        for index, narration in enumerate(chunks, 1):
+            words = narration.split()
+            title = " ".join(words[:8]).strip(" ,.!?।")
+            visual_prompt = (
+                f"Documentary scene for {project['topic']}. Illustrate this narration faithfully: "
+                f"{narration[:320]}. Keep all recurring character appearances consistent. "
+                f"Character reference notes: {character_bible or 'Use a consistent documentary visual style.'}"
+            )
+            scenes.append({
+                "title": title or f"Scene {index}",
+                "narration": narration,
+                "visual_prompt": visual_prompt,
+                "on_screen_text": " ".join(words[:8]),
+                "duration_seconds": max(5, round(len(words) / 130 * 60)),
+            })
+        data = {
+            "opening_hook": "",
+            "research_checklist": [
+                "Verify factual claims, names, dates and figures in the supplied script before publishing."
+            ],
+            "scenes": scenes,
+            "closing": "",
+        }
+    else:
+        prompt = f"""Create a fact-conscious documentary script in {project['language']}.
 Title: {project['title']}
 Research brief: {project['topic']}
 Target duration: {project['target_minutes']} minutes.
+Character continuity notes: {project.get('character_bible', '') or 'No named recurring characters supplied. If you introduce a character, describe them consistently in every relevant visual prompt.'}
 Return ONLY valid JSON with this exact structure:
 {{
  "opening_hook": "spoken opening",
@@ -40,23 +95,30 @@ Return ONLY valid JSON with this exact structure:
 Use a manageable number of scenes and enough narration for the requested duration.
 Do not invent dates, quotations, sources, financial figures or statistics.
 Mark uncertain statements [VERIFY]. Do not fabricate citations or claim research was performed.
-Keep narration natural and ready for text-to-speech. Keep the JSON concise and valid."""
-    url = cfg["ai"]["ollama_url"].rstrip("/") + "/api/generate"
-    response = requests.post(
-        url,
-        json={
-            "model": cfg["ai"]["ollama_model"],
-            "prompt": prompt,
-            "stream": False,
-            "format": "json",
-            "options": {"temperature": 0.45, "num_ctx": 4096, "num_predict": 3072},
-        },
-        timeout=cfg["ai"]["timeout_seconds"],
-    )
-    response.raise_for_status()
-    raw = response.json().get("response", "").strip()
+Keep narration natural and ready for text-to-speech. Keep the JSON concise and valid.
+Keep recurring character descriptions identical across all scene visual prompts."""
+        url = cfg["ai"]["ollama_url"].rstrip("/") + "/api/generate"
+        response = requests.post(
+            url,
+            json={
+                "model": cfg["ai"]["ollama_model"],
+                "prompt": prompt,
+                "stream": False,
+                "format": "json",
+                "options": {"temperature": 0.45, "num_ctx": 4096, "num_predict": 3072},
+            },
+            timeout=cfg["ai"]["timeout_seconds"],
+        )
+        response.raise_for_status()
+        raw = response.json().get("response", "").strip()
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(
+                "The local model did not return valid JSON. Try again with a shorter topic brief."
+            ) from exc
+
     try:
-        data = json.loads(raw)
         scenes = data.get("scenes", [])
         if not isinstance(scenes, list) or not scenes:
             raise ValueError("The model returned no scenes.")
@@ -76,10 +138,10 @@ Keep narration natural and ready for text-to-speech. Keep the JSON concise and v
             scene["duration_seconds"] = max(5, min(600, int(scene.get("duration_seconds", 30))))
             if not scene["narration"]:
                 raise ValueError(f"Scene {index} has no narration.")
-    except (json.JSONDecodeError, ValueError, TypeError, AttributeError):
+    except (ValueError, TypeError, AttributeError) as exc:
         raise RuntimeError(
             "The local model did not return a valid scene script. Try again with a shorter topic brief."
-        )
+        ) from exc
 
     folder = Path(workspace) / "projects" / project["id"]
     (folder / "scenes").mkdir(parents=True, exist_ok=True)
