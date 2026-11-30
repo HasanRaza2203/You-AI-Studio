@@ -37,7 +37,7 @@ def create_project(
         raise ValueError("The installed voice profiles currently support Hindi and English.")
     if video_format not in ("long_form", "short_vertical"):
         raise ValueError("Unsupported video format.")
-    target_minutes = max(1, min(180, int(target_minutes)))
+    target_minutes = max(1, int(target_minutes))
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:36] or "documentary"
     project_id = datetime.now().strftime("%Y%m%d") + "-" + slug + "-" + uuid.uuid4().hex[:5]
     folder = Path(workspace) / "projects" / project_id
