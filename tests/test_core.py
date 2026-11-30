@@ -130,6 +130,21 @@ class StudioCoreTests(unittest.TestCase):
             self.assertEqual(updated["status"], "uploaded")
             self.assertEqual(updated["youtube_video_id"], "video123")
 
+    def test_scheduler_respects_daily_project_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            older = create_project(tmp, "Older queue item", "Topic", "English", 1)
+            newer = create_project(tmp, "Newer queue item", "Topic", "English", 1)
+            for project, created_at in ((older, "2026-01-01T00:00:00+00:00"), (newer, "2026-01-02T00:00:00+00:00")):
+                path = Path(tmp) / "projects" / project["id"] / "project.json"
+                meta = json.loads(path.read_text(encoding="utf-8"))
+                meta.update(status="queued", created_at=created_at)
+                path.write_text(json.dumps(meta), encoding="utf-8")
+            cfg = {"scheduler": {"max_projects_per_run": 1}, "youtube": {"enabled": False}}
+            with patch("studio.scheduler.produce_project") as produce:
+                process_queued_projects(cfg, tmp)
+            self.assertEqual(produce.call_count, 1)
+            self.assertEqual(produce.call_args.args[2]["id"], older["id"])
+
     def test_scheduler_does_not_auto_upload_by_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = create_project(tmp, "Queued draft", "Topic", "English", 1)
