@@ -34,7 +34,7 @@ youtube:
   privacy_status: "private"
   auto_upload_queued: false
 scheduler:
-  enabled: false
+  enabled: true
   daily_time: "08:00"
   timezone: "Asia/Kolkata"
   max_projects_per_run: 1
