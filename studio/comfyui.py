@@ -22,6 +22,15 @@ def generate_scene_images(cfg, workspace, project):
     timeout = int(settings.get("timeout_seconds", 1200))
     saved = []
     for index, scene in enumerate(scenes, 1):
+        asset_dir = folder / "assets"
+        asset_dir.mkdir(exist_ok=True)
+        existing_image = next((p for p in (asset_dir / f"scene_{index:03}.png",
+                                             asset_dir / f"scene_{index:03}.jpg",
+                                             asset_dir / f"scene_{index:03}.jpeg",
+                                             asset_dir / f"scene_{index:03}.webp") if p.exists()), None)
+        if existing_image:
+            saved.append(existing_image)
+            continue
         graph = json.loads(json.dumps(workflow))
         if node_id not in graph or "inputs" not in graph[node_id]:
             raise RuntimeError(f"Workflow node {node_id} was not found or has no inputs.")
@@ -50,7 +59,6 @@ def generate_scene_images(cfg, workspace, project):
         if not image_info: raise RuntimeError(f"No image output found for scene {index}.")
         image_response = requests.get(base + "/view", params=image_info, timeout=120)
         image_response.raise_for_status()
-        asset_dir = folder / "assets"; asset_dir.mkdir(exist_ok=True)
         target = asset_dir / f"scene_{index:03}.png"
         target.write_bytes(image_response.content)
         saved.append(target)
