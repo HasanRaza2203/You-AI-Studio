@@ -10,7 +10,7 @@ from studio.projects import list_projects, create_project
 from studio.pipeline import generate_script, generate_voice
 from studio.media import render_video, create_subtitles
 from studio.production import produce_project
-from studio.youtube import upload_video
+from studio.youtube import upload_video, authorize_youtube
 from studio.scheduler import start_scheduler
 from studio.comfyui import generate_scene_images
 
@@ -120,6 +120,8 @@ elif page == "Production":
             f"Target {project['target_minutes']} minutes · "
             f"{'9:16 vertical' if project.get('video_format') == 'short_vertical' else '16:9 landscape'}"
         )
+        if project.get("youtube_url"):
+            st.success(f"Uploaded: {project['youtube_url']}")
         if project.get("estimated_script_minutes") is not None:
             estimate = float(project["estimated_script_minutes"])
             st.caption(
@@ -246,7 +248,15 @@ elif page == "Production":
                 try:
                     cfg["youtube"]["privacy_status"] = visibility
                     video_id = upload_video(cfg, video_path, yt_title, yt_description)
-                    st.success(f"Upload completed. Video ID: {video_id}")
+                    meta_path = folder / "project.json"
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    meta.update(
+                        status="uploaded",
+                        youtube_video_id=video_id,
+                        youtube_url=f"https://www.youtube.com/watch?v={video_id}",
+                    )
+                    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+                    st.success(f"Upload completed: https://www.youtube.com/watch?v={video_id}")
                 except Exception as error:
                     st.error(str(error))
 
@@ -295,6 +305,13 @@ elif page == "Settings":
         ["private", "unlisted", "public"],
         index=["private", "unlisted", "public"].index(cfg["youtube"]["privacy_status"]),
     )
+    auto_upload = st.checkbox(
+        "Automatically upload queued projects after rendering",
+        value=cfg["youtube"].get("auto_upload_queued", False),
+        disabled=not youtube_enabled,
+    )
+    if auto_upload:
+        st.warning("Queued videos will be uploaded automatically using the selected visibility. Authorize YouTube first and only queue content you have checked and have rights to publish.")
 
     if st.button("Save settings"):
         import re
@@ -323,9 +340,25 @@ elif page == "Settings":
                 enabled=youtube_enabled,
                 client_secrets_file=client_secrets,
                 privacy_status=privacy,
+                auto_upload_queued=bool(auto_upload),
             )
             save_config(cfg)
             st.success("Settings saved. Restart Studio to apply scheduler and workspace changes.")
+
+    if st.button("Save settings and authorize YouTube"):
+        try:
+            cfg["workspace"]["root"] = root
+            cfg["youtube"].update(
+                enabled=True,
+                client_secrets_file=client_secrets,
+                privacy_status=privacy,
+                auto_upload_queued=bool(auto_upload),
+            )
+            save_config(cfg)
+            token_file = authorize_youtube(cfg, Path(root).expanduser())
+            st.success(f"YouTube authorization saved locally: {token_file}")
+        except Exception as error:
+            st.error(str(error))
 
 
 elif page == "Help":
