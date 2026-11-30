@@ -7,7 +7,7 @@ A local-first Windows video-production studio built around the available PC: Int
 1. Download the [latest project ZIP](https://github.com/HasanRaza2203/You-Ai-Studio/archive/refs/heads/main.zip) and extract it.
 2. Open the extracted folder.
 3. Double-click **INSTALL.bat** and wait for it to finish.
-4. Double-click **START.bat** whenever you want to open the studio.
+4. Double-click **START.bat** whenever you want to open the studio. The installer also adds a Windows Startup shortcut so the local scheduler starts when you sign in; delete `You-AI-Studio.lnk` from your Startup folder to disable this.
 
 The installer configures Python 3.11, the app dependencies, Piper TTS, FFmpeg, Ollama, the compact `qwen2.5:1.5b` local language model, and Hindi + English Piper voices. It creates a private Python virtual environment and local configuration. It checks for existing Python/Ollama installations and reuses them when possible.
 
@@ -47,7 +47,7 @@ The 1.5B model is chosen to fit a low-memory PC. Generation and long renders wil
 - Live web research, automatic fact verification and autonomous daily topic discovery are not implemented. You must provide the topic or source script.
 - Character notes help keep visual prompts consistent, but they do not guarantee identical AI-generated faces. ComfyUI still-image generation requires separate setup.
 - Background music must be supplied by you; the software does not source licensed tracks.
-- The daily queue only processes projects you explicitly queue. The PC must be awake and the Studio must remain running.
+- The daily queue only processes projects you explicitly queue. The installer starts Studio at Windows sign-in; the PC must remain powered on, awake and signed in for scheduled jobs.
 - Automatic YouTube upload is optional, disabled by default, requires your Google OAuth desktop client and one-time authorization, and can upload queued projects using the selected visibility. YouTube API quota and platform controls still apply.
 - YouTube upload requires the user's Google OAuth desktop client, explicit review/confirmation and is subject to YouTube API quota.
 - ComfyUI and its model are optional and are not installed by the one-click setup because of the GPU/RAM constraints.
