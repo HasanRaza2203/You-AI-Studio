@@ -1,71 +1,239 @@
 from pathlib import Path
 import json
-import subprocess
 import shutil
+import subprocess
+import wave
+from PIL import Image, ImageDraw, ImageFont
 
-def _escape(value):
-    return str(value).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'").replace("%", "\\%")
+
+def _audio_seconds(path):
+    with wave.open(str(path), "rb") as wav:
+        return wav.getnframes() / float(wav.getframerate())
+
+
+def _timeline(data, audio_duration=None):
+    blocks = []
+    opening = (data.get("opening_hook") or "").strip()
+    if opening:
+        blocks.append({"kind": "opening", "text": opening, "duration": 8, "scene": None})
+    for index, scene in enumerate(data.get("scenes", []), 1):
+        blocks.append({
+            "kind": "scene",
+            "text": (scene.get("narration") or "").strip(),
+            "duration": max(5, int(scene.get("duration_seconds", 30))),
+            "scene": scene,
+            "index": index,
+        })
+    closing = (data.get("closing") or "").strip()
+    if closing:
+        blocks.append({"kind": "closing", "text": closing, "duration": 8, "scene": None})
+    expected = sum(item["duration"] for item in blocks)
+    if audio_duration and expected > 0:
+        scale = audio_duration / expected
+        for item in blocks:
+            item["duration"] *= scale
+    return blocks
+
+
+def _stamp(seconds):
+    millis = int(max(0, seconds) * 1000)
+    hours, millis = divmod(millis, 3_600_000)
+    minutes, millis = divmod(millis, 60_000)
+    secs, millis = divmod(millis, 1000)
+    return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
+
 
 def create_subtitles(workspace, project):
     folder = Path(workspace) / "projects" / project["id"]
-    data = json.loads((folder / "scenes.json").read_text(encoding="utf-8"))
+    scenes_path = folder / "scenes.json"
+    if not scenes_path.is_file():
+        raise RuntimeError("Generate the structured script before creating subtitles.")
+    data = json.loads(scenes_path.read_text(encoding="utf-8"))
+    audio = folder / "narration.wav"
+    duration = _audio_seconds(audio) if audio.is_file() else None
+    blocks = _timeline(data, duration)
     cues, clock = [], 0.0
-    def stamp(t):
-        ms = int(max(0, t) * 1000)
-        h, ms = divmod(ms, 3600000); m, ms = divmod(ms, 60000); s, ms = divmod(ms, 1000)
-        return f"{h:02}:{m:02}:{s:02},{ms:03}"
-    blocks = []
-    if data.get("opening_hook"): blocks.append((data["opening_hook"], 8))
-    blocks.extend((s.get("narration", ""), int(s.get("duration_seconds", 30))) for s in data.get("scenes", []))
-    if data.get("closing"): blocks.append((data["closing"], 8))
-    for text, duration in blocks:
-        words, chunks, line = str(text).split(), [], ""
+    for block in blocks:
+        text = block["text"]
+        if not text:
+            clock += block["duration"]
+            continue
+        words, lines, line = text.split(), [], ""
         for word in words:
-            if len(line) + len(word) + 1 > 42 and line:
-                chunks.append(line); line = word
-            else: line = (line + " " + word).strip()
-        if line: chunks.append(line)
-        each = max(2.0, duration / max(1, len(chunks)))
-        for chunk in chunks:
-            cues.append(f"{len(cues)+1}\n{stamp(clock)} --> {stamp(clock+each)}\n{chunk}\n")
-            clock += each
-    out = folder / "subtitles.srt"
-    out.write_text("\n".join(cues), encoding="utf-8")
-    return out
+            candidate = (line + " " + word).strip()
+            if len(candidate) > 42 and line:
+                lines.append(line)
+                line = word
+            else:
+                line = candidate
+        if line:
+            lines.append(line)
+        if not lines:
+            clock += block["duration"]
+            continue
+        per_line = block["duration"] / len(lines)
+        for line_text in lines:
+            end = clock + per_line
+            cues.append(
+                f"{len(cues) + 1}\n{_stamp(clock)} --> {_stamp(end)}\n{line_text}\n"
+            )
+            clock = end
+    output = folder / "subtitles.srt"
+    output.write_text("\n".join(cues), encoding="utf-8")
+    return output
+
+
+def _wrap_text(draw, text, font, max_width):
+    words = str(text or "").split()
+    lines, line = [], ""
+    for word in words:
+        candidate = (line + " " + word).strip()
+        if line and draw.textbbox((0, 0), candidate, font=font)[2] > max_width:
+            lines.append(line)
+            line = word
+        else:
+            line = candidate
+    if line:
+        lines.append(line)
+    return lines or [""]
+
+
+def _make_title_card(path, title, width, height):
+    image = Image.new("RGB", (width, height), (19, 29, 43))
+    draw = ImageDraw.Draw(image)
+    font = None
+    font_candidates = [
+        Path("C:/Windows/Fonts/Nirmala.ttf"),
+        Path("C:/Windows/Fonts/arial.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+    ]
+    for candidate in font_candidates:
+        if candidate.is_file():
+            try:
+                font = ImageFont.truetype(str(candidate), max(28, width // 22))
+                break
+            except OSError:
+                pass
+    if font is None:
+        font = ImageFont.load_default()
+    lines = _wrap_text(draw, title, font, int(width * 0.78))
+    heights = [draw.textbbox((0, 0), line, font=font)[3] for line in lines]
+    gap = max(12, height // 45)
+    total = sum(heights) + gap * (len(lines) - 1)
+    y = (height - total) // 2
+    for line, line_height in zip(lines, heights):
+        box = draw.textbbox((0, 0), line, font=font)
+        x = (width - (box[2] - box[0])) // 2
+        draw.text((x, y), line, font=font, fill=(245, 247, 250))
+        y += line_height + gap
+    image.save(path, format="PNG")
+
+
+def _concat_escape(path):
+    value = Path(path).resolve().as_posix()
+    return value.replace("'", "'\\''")
+
 
 def render_video(cfg, workspace, project):
     folder = Path(workspace) / "projects" / project["id"]
-    audio, scenes_file = folder / "narration.wav", folder / "scenes.json"
-    if not audio.exists(): raise RuntimeError("Generate narration before rendering.")
-    if not scenes_file.exists(): raise RuntimeError("Generate the structured script first.")
-    scenes = json.loads(scenes_file.read_text(encoding="utf-8")).get("scenes", [])
-    if not scenes: raise RuntimeError("No scenes available.")
+    audio = folder / "narration.wav"
+    scenes_file = folder / "scenes.json"
+    if not audio.is_file():
+        raise RuntimeError("Generate narration before rendering.")
+    if not scenes_file.is_file():
+        raise RuntimeError("Generate the structured script before rendering.")
+    data = json.loads(scenes_file.read_text(encoding="utf-8"))
+    scenes = data.get("scenes", [])
+    if not scenes:
+        raise RuntimeError("The script contains no scenes.")
+
     ffmpeg = cfg["video"]["ffmpeg_executable"]
-    w, h, fps = int(cfg["video"]["width"]), int(cfg["video"]["height"]), int(cfg["video"]["fps"])
-    segments = folder / "render_segments"; segments.mkdir(exist_ok=True)
-    concat = segments / "concat.txt"; entries = []
-    for i, scene in enumerate(scenes, 1):
-        asset_dir = folder / "assets"
-        image = next((p for p in (asset_dir / f"scene_{i:03}.png", asset_dir / f"scene_{i:03}.jpg",
-                                   asset_dir / f"scene_{i:03}.jpeg", asset_dir / f"scene_{i:03}.webp") if p.exists()), None)
-        seconds = max(5, int(scene.get("duration_seconds", 30)))
-        segment = segments / f"segment_{i:03}.mp4"
-        if image:
-            source = ["-loop", "1", "-i", str(image)]
-            vf = f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,zoompan=z='min(zoom+0.0004,1.08)':d={seconds*fps}:s={w}x{h}:fps={fps},format=yuv420p"
+    if not Path(ffmpeg).is_file() and not shutil.which(ffmpeg):
+        raise RuntimeError(f"FFmpeg was not found: {ffmpeg}")
+    width = int(cfg["video"]["width"])
+    height = int(cfg["video"]["height"])
+    fps = int(cfg["video"]["fps"])
+    if width < 320 or height < 240 or fps < 10 or fps > 60:
+        raise RuntimeError("Video settings are outside supported limits.")
+
+    audio_duration = _audio_seconds(audio)
+    if audio_duration <= 0:
+        raise RuntimeError("The generated narration audio is empty.")
+    blocks = _timeline(data, audio_duration)
+    segments = folder / "render_segments"
+    segments.mkdir(exist_ok=True)
+    asset_dir = folder / "assets"
+    asset_dir.mkdir(exist_ok=True)
+    concat_file = segments / "concat.txt"
+    entries = []
+
+    for block_number, block in enumerate(blocks, 1):
+        duration = max(0.5, block["duration"])
+        segment = segments / f"segment_{block_number:04}.mp4"
+        if block["kind"] == "scene":
+            index = block["index"]
+            image = next(
+                (
+                    candidate for candidate in (
+                        asset_dir / f"scene_{index:03}.png",
+                        asset_dir / f"scene_{index:03}.jpg",
+                        asset_dir / f"scene_{index:03}.jpeg",
+                        asset_dir / f"scene_{index:03}.webp",
+                    ) if candidate.is_file()
+                ),
+                None,
+            )
+            card_title = block["scene"].get("title") or project["title"]
         else:
-            source = ["-f", "lavfi", "-i", f"color=c=0x17212b:s={w}x{h}:r={fps}"]
-            vf = f"drawtext=text='{_escape(scene.get('title','Documentary'))}':fontcolor=white:fontsize=44:x=(w-text_w)/2:y=(h-text_h)/2,format=yuv420p"
-        subprocess.run([ffmpeg, "-y", *source, "-t", str(seconds), "-vf", vf,
-                        "-an", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(segment)],
-                       check=True, timeout=max(1800, seconds*30))
-        entries.append(f"file '{segment.as_posix()}'")
-    concat.write_text("\n".join(entries), encoding="utf-8")
-    exports = Path(workspace) / "exports"; exports.mkdir(parents=True, exist_ok=True)
+            image = None
+            card_title = project["title"] if block["kind"] == "opening" else "Thank you for watching"
+
+        if image is None:
+            image = segments / f"card_{block_number:04}.png"
+            _make_title_card(image, card_title, width, height)
+
+        vf = (
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,"
+            f"zoompan=z='min(zoom+0.00025,1.06)':d=1:"
+            f"s={width}x{height}:fps={fps},format=yuv420p"
+        )
+        frames = max(1, round(duration * fps))
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-loop", "1", "-framerate", str(fps), "-i", str(image),
+                "-t", f"{duration:.3f}", "-vf", vf,
+                "-frames:v", str(frames), "-an",
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+                "-threads", "2", "-pix_fmt", "yuv420p", str(segment),
+            ],
+            check=True,
+            timeout=max(900, int(duration * 45)),
+        )
+        entries.append(f"file '{_concat_escape(segment)}'")
+
+    concat_file.write_text("\n".join(entries), encoding="utf-8")
+    exports = Path(workspace) / "exports"
+    exports.mkdir(parents=True, exist_ok=True)
     output = exports / f"{project['id']}.mp4"
-    subprocess.run([ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat), "-i", str(audio),
-                    "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac",
-                    "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(output)],
-                   check=True, timeout=14400)
-    shutil.copy2(create_subtitles(workspace, project), exports / f"{project['id']}.srt")
+    joined = segments / "joined_video.mp4"
+    subprocess.run(
+        [
+            ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
+            "-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
+            "-threads", "2", "-pix_fmt", "yuv420p", str(joined),
+        ],
+        check=True, timeout=14400,
+    )
+    subprocess.run(
+        [
+            ffmpeg, "-y", "-i", str(joined), "-i", str(audio),
+            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+            "-c:a", "aac", "-b:a", "128k", "-shortest",
+            "-movflags", "+faststart", str(output),
+        ],
+        check=True, timeout=14400,
+    )
+    subtitles = create_subtitles(workspace, project)
+    shutil.copy2(subtitles, exports / f"{project['id']}.srt")
     return output
