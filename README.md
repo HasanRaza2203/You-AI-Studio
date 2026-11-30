@@ -43,7 +43,7 @@ The 1.5B model is chosen to fit a low-memory PC. Generation and long renders wil
 ## Important limitations (no hidden claims)
 
 - This is not unlimited AI text-to-video. It turns still images/title cards into video with simple camera motion. The GTX 1650 4 GB and 8 GB RAM cannot realistically generate hours of high-quality AI video locally.
-- The small local model may not produce a full hour-long narration in one pass. Check script length and produce long documentaries as separate chapters/parts.
+- There is no fixed render-duration cap in the pipeline; actual limits are available disk space, runtime and hardware. For very long documentaries, paste a complete source script: it is split into scenes without rewriting your narration. Topic-only generation uses a small local model and may not produce hours of narration in one pass, so check the word-count estimate.
 - Live web research, automatic fact verification and autonomous daily topic discovery are not implemented. You must provide the topic or source script.
 - Character notes help keep visual prompts consistent, but they do not guarantee identical AI-generated faces. ComfyUI still-image generation requires separate setup.
 - Background music must be supplied by you; the software does not source licensed tracks.
