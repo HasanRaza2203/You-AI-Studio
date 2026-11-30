@@ -261,6 +261,18 @@ elif page == "Settings":
     hindi_voice = st.text_input("Hindi Piper ONNX model", cfg["voice"].get("models", {}).get("Hindi", ""))
     english_voice = st.text_input("English Piper ONNX model", cfg["voice"].get("models", {}).get("English", ""))
     ffmpeg = st.text_input("FFmpeg executable", cfg["video"]["ffmpeg_executable"])
+    st.subheader("Optional background music")
+    music_file = st.text_input(
+        "Local music file (use music you have rights to)",
+        cfg.get("audio", {}).get("background_music_file", ""),
+    )
+    music_volume = st.slider(
+        "Background music volume",
+        min_value=0.0,
+        max_value=0.5,
+        step=0.01,
+        value=float(cfg.get("audio", {}).get("music_volume", 0.12)),
+    )
 
     st.subheader("Optional ComfyUI still-image generation")
     comfy_enabled = st.checkbox("Enable ComfyUI", value=cfg["visuals"]["enabled"])
@@ -295,6 +307,10 @@ elif page == "Settings":
             cfg["voice"]["models"] = {"Hindi": hindi_voice, "English": english_voice}
             cfg["voice"]["piper_model"] = hindi_voice
             cfg["video"]["ffmpeg_executable"] = ffmpeg
+            cfg.setdefault("audio", {}).update(
+                background_music_file=music_file,
+                music_volume=float(music_volume),
+            )
             cfg["scheduler"].update(enabled=scheduler_enabled, daily_time=daily_time, timezone=timezone)
             cfg["visuals"].update(
                 enabled=comfy_enabled,
