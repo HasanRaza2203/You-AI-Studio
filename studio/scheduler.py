@@ -21,9 +21,12 @@ def _save_upload_status(workspace, project, status, **extra):
 
 def process_queued_projects(cfg, workspace):
     """Process explicitly queued projects; upload only when the owner opted in."""
-    for project in list_projects(workspace):
-        if project.get("status") != "queued":
-            continue
+    queued = sorted(
+        (project for project in list_projects(workspace) if project.get("status") == "queued"),
+        key=lambda project: project.get("created_at", ""),
+    )
+    limit = max(1, int(cfg.get("scheduler", {}).get("max_projects_per_run", 1)))
+    for project in queued[:limit]:
         try:
             output = produce_project(cfg, workspace, project)
             youtube = cfg.get("youtube", {})
