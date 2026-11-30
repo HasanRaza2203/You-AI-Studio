@@ -164,6 +164,12 @@ p.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding=
   if ($LASTEXITCODE -ne 0) { throw "Application Python syntax check failed." }
   & $VenvPython -m unittest discover -s tests -v
   if ($LASTEXITCODE -ne 0) { throw "Application self-tests failed. Review the test output above." }
+  $env:STUDIO_HINDI_MODEL = $HindiModel
+  $env:STUDIO_ENGLISH_MODEL = $EnglishModel
+  $env:STUDIO_PIPER_EXE = $Piper
+  $env:STUDIO_FFMPEG = $Ffmpeg
+  & $VenvPython scripts\smoke_test.py
+  if ($LASTEXITCODE -ne 0) { throw "Local runtime smoke test failed. Review the output above." }
 
   Write-Host ""
   Write-Host "INSTALLATION COMPLETE" -ForegroundColor Green
