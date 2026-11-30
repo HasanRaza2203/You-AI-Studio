@@ -23,13 +23,15 @@ function Download-File([string]$Url, [string]$Path) {
 try {
   Write-Host "=== You-AI-Studio | one-click local installer ===" -ForegroundColor Cyan
   Write-Host "This installs local tools only. No cloud account or paid API is used."
-  Require-Winget
-
   $Python = $null
   if (Get-Command py -ErrorAction SilentlyContinue) {
     try { & py -3.11 --version *> $null; if ($LASTEXITCODE -eq 0) { $Python = "py -3.11" } } catch {}
   }
+  if (-not $Python -and (Get-Command python -ErrorAction SilentlyContinue)) {
+    try { & python -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3,11) else 1)" *> $null; if ($LASTEXITCODE -eq 0) { $Python = "python" } } catch {}
+  }
   if (-not $Python) {
+    Require-Winget
     Write-Host "Installing Python 3.11..."
     winget install --id Python.Python.3.11 --exact --scope user --silent --accept-package-agreements --accept-source-agreements
     if ($LASTEXITCODE -ne 0) { throw "Python installation failed. Install Python 3.11 and run INSTALL.bat again." }
@@ -74,6 +76,7 @@ try {
 
   $Ollama = (Get-Command ollama -ErrorAction SilentlyContinue).Source
   if (-not $Ollama) {
+    Require-Winget
     Write-Host "Installing Ollama..."
     winget install --id Ollama.Ollama --exact --silent --accept-package-agreements --accept-source-agreements
     if ($LASTEXITCODE -ne 0) { throw "Ollama installation failed. Install Ollama and run INSTALL.bat again." }
