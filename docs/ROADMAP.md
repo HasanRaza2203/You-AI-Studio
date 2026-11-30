@@ -13,7 +13,7 @@
 - [x] FFmpeg video assembly with pan/zoom and title-card fallback
 - [x] Optional user-supplied background music mixing
 - [x] SRT subtitle sidecars aligned to narration duration
-- [x] Daily local queue for projects explicitly queued by the owner
+- [x] Daily local queue for projects explicitly queued by the owner, oldest-first with configurable daily limit
 - [x] Optional user-triggered YouTube upload after OAuth authorization
 - [x] Opt-in automatic YouTube upload for queued projects
 - [x] Unit tests, Windows/Ubuntu CI, and installer runtime smoke-test script
