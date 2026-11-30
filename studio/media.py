@@ -235,15 +235,37 @@ def render_video(cfg, workspace, project):
         ],
         check=True, timeout=14400,
     )
-    subprocess.run(
-        [
-            ffmpeg, "-y", "-i", str(joined), "-i", str(audio),
-            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
-            "-c:a", "aac", "-b:a", "128k", "-shortest",
-            "-movflags", "+faststart", str(output),
-        ],
-        check=True, timeout=14400,
-    )
+    music_file = str(cfg.get("audio", {}).get("background_music_file", "") or "").strip()
+    if music_file:
+        music_path = Path(music_file)
+        if not music_path.is_file():
+            raise RuntimeError(f"Configured background music file was not found: {music_path}")
+        music_volume = float(cfg.get("audio", {}).get("music_volume", 0.12))
+        if not 0 <= music_volume <= 1:
+            raise RuntimeError("Background music volume must be between 0.0 and 1.0.")
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-i", str(joined), "-i", str(audio),
+                "-stream_loop", "-1", "-i", str(music_path),
+                "-filter_complex",
+                f"[1:a]volume=1.0[voice];[2:a]volume={music_volume:.3f}[music];"
+                "[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                "-map", "0:v:0", "-map", "[aout]", "-c:v", "copy",
+                "-c:a", "aac", "-b:a", "160k", "-shortest",
+                "-movflags", "+faststart", str(output),
+            ],
+            check=True, timeout=14400,
+        )
+    else:
+        subprocess.run(
+            [
+                ffmpeg, "-y", "-i", str(joined), "-i", str(audio),
+                "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+                "-c:a", "aac", "-b:a", "128k", "-shortest",
+                "-movflags", "+faststart", str(output),
+            ],
+            check=True, timeout=14400,
+        )
     if not output.is_file() or output.stat().st_size == 0:
         raise RuntimeError("FFmpeg did not create a valid MP4 file.")
     subtitles = create_subtitles(workspace, project)
