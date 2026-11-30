@@ -174,6 +174,24 @@ p.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding=
   & $VenvPython scripts\smoke_test.py
   if ($LASTEXITCODE -ne 0) { throw "Local runtime smoke test failed. Review the output above." }
 
+  try {
+    $StartupFolder = [Environment]::GetFolderPath("Startup")
+    if ($StartupFolder) {
+      $ShortcutPath = Join-Path $StartupFolder "You-AI-Studio.lnk"
+      $Shell = New-Object -ComObject WScript.Shell
+      $Shortcut = $Shell.CreateShortcut($ShortcutPath)
+      $Shortcut.TargetPath = Join-Path $RepoRoot "START.bat"
+      $Shortcut.WorkingDirectory = $RepoRoot
+      $Shortcut.WindowStyle = 7
+      $Shortcut.Description = "Start local You-AI-Studio and its daily production scheduler"
+      $Shortcut.Save()
+      Write-Host "Automatic startup shortcut created. Remove it from the Startup folder to disable auto-start."
+    }
+  }
+  catch {
+    Write-Warning "Could not create the optional Windows startup shortcut: $($_.Exception.Message)"
+  }
+
   Write-Host ""
   Write-Host "INSTALLATION COMPLETE" -ForegroundColor Green
   Write-Host "Workspace: $Workspace"
