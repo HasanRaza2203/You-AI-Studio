@@ -7,7 +7,7 @@ from PIL import Image
 
 from studio.config import _merge, DEFAULT
 from studio.projects import create_project, list_projects
-from studio.media import create_subtitles, _make_title_card, _video_dimensions
+from studio.media import create_subtitles, render_video, _make_title_card, _video_dimensions
 from studio.pipeline import generate_script, generate_voice, _split_narration
 from studio.production import produce_project
 from studio.scheduler import process_queued_projects
