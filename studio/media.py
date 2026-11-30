@@ -226,8 +226,7 @@ def render_video(cfg, workspace, project):
     subprocess.run(
         [
             ffmpeg, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
-            "-an", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24",
-            "-threads", "2", "-pix_fmt", "yuv420p", str(joined),
+            "-an", "-c:v", "copy", str(joined),
         ],
         check=True, timeout=14400,
     )
@@ -244,4 +243,5 @@ def render_video(cfg, workspace, project):
         raise RuntimeError("FFmpeg did not create a valid MP4 file.")
     subtitles = create_subtitles(workspace, project)
     shutil.copy2(subtitles, exports / f"{project['id']}.srt")
+    shutil.rmtree(segments, ignore_errors=True)
     return output
