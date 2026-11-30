@@ -44,6 +44,7 @@ DEFAULT = {
         "enabled": False,
         "daily_time": "08:00",
         "timezone": "Asia/Kolkata",
+        "max_projects_per_run": 1,
     },
 }
 
