@@ -42,7 +42,12 @@ try {
     winget install --id Python.Python.3.11 --exact --scope user --silent --accept-package-agreements --accept-source-agreements
     if ($LASTEXITCODE -ne 0) { throw "Python installation failed. Install Python 3.11 and run INSTALL.bat again." }
     Refresh-Path
-    if (Get-Command py -ErrorAction SilentlyContinue) { $Python = "py -3.11" }
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+      try { & py -3.11 --version *> $null; if ($LASTEXITCODE -eq 0) { $Python = "py -3.11" } } catch {}
+    }
+    if (-not $Python -and (Get-Command python -ErrorAction SilentlyContinue)) {
+      try { & python -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3,11) else 1)" *> $null; if ($LASTEXITCODE -eq 0) { $Python = "python" } } catch {}
+    }
   }
   if (-not $Python) { throw "Python 3.11 was not detected after installation. Restart Windows once, then run INSTALL.bat again." }
 
@@ -93,6 +98,14 @@ try {
     if (-not $Ollama) {
       $Candidate = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
       if (Test-Path $Candidate) { $Ollama = $Candidate }
+    }
+    if ($Ollama) {
+      $OllamaDirectory = Split-Path $Ollama
+      $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+      if (($UserPath -split ";") -notcontains $OllamaDirectory) {
+        [Environment]::SetEnvironmentVariable("Path", "$UserPath;$OllamaDirectory", "User")
+      }
+      $env:Path = "$env:Path;$OllamaDirectory"
     }
   }
   if (-not $Ollama) { throw "Ollama was installed but its command was not found. Restart Windows once and run INSTALL.bat again." }
