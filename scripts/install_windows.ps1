@@ -102,7 +102,11 @@ try {
   $OllamaOutput = & $Ollama list 2>&1
   if ($LASTEXITCODE -ne 0) {
     Start-Process -FilePath $Ollama -ArgumentList "serve" -WindowStyle Hidden
-    Start-Sleep -Seconds 8
+    $ServerReady = $false
+    for ($Attempt = 0; $Attempt -lt 30; $Attempt++) {
+      try { Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 2 | Out-Null; $ServerReady = $true; break } catch { Start-Sleep -Seconds 2 }
+    }
+    if (-not $ServerReady) { throw "Ollama service did not start. Restart Windows and run INSTALL.bat again." }
   }
   & $Ollama pull qwen2.5:1.5b
   if ($LASTEXITCODE -ne 0) { throw "The local AI model could not be downloaded. Check your internet connection and rerun INSTALL.bat." }
@@ -110,6 +114,7 @@ try {
   if (-not (Test-Path "config.yaml")) { Copy-Item "config.example.yaml" "config.yaml" }
   $env:STUDIO_WORKSPACE = $Workspace
   $env:STUDIO_PIPER_MODEL = $HindiModel
+  $env:STUDIO_ENGLISH_MODEL = $EnglishModel
   $env:STUDIO_FFMPEG = $Ffmpeg
   @'
 from pathlib import Path
