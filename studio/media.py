@@ -116,8 +116,14 @@ def _make_title_card(path, title, width, height):
                 pass
     if font is None:
         font = ImageFont.load_default()
-    lines = _wrap_text(draw, title, font, int(width * 0.78))
-    heights = [draw.textbbox((0, 0), line, font=font)[3] for line in lines]
+    try:
+        lines = _wrap_text(draw, title, font, int(width * 0.78))
+        heights = [draw.textbbox((0, 0), line, font=font)[3] for line in lines]
+    except (UnicodeEncodeError, OSError):
+        # If Windows has no Indic font installed, keep the render working with safe fallback text.
+        fallback_title = str(title).encode("ascii", "replace").decode("ascii")
+        lines = _wrap_text(draw, fallback_title, font, int(width * 0.78))
+        heights = [draw.textbbox((0, 0), line, font=font)[3] for line in lines]
     gap = max(12, height // 45)
     total = sum(heights) + gap * (len(lines) - 1)
     y = (height - total) // 2
