@@ -89,7 +89,7 @@ elif page == "New project":
         language = st.selectbox("Narration language", ["Hindi", "English"])
         format_label = st.selectbox("Video format", ["Long-form landscape (16:9)", "Shorts / Reels vertical (9:16)"])
         video_format = "short_vertical" if format_label.startswith("Shorts") else "long_form"
-        minutes = st.number_input("Target duration (minutes)", min_value=1, max_value=180, value=8)
+        minutes = st.number_input("Target duration (minutes)", min_value=1, value=8)
         submitted = st.form_submit_button("Create project")
     if submitted:
         if title.strip() and (topic.strip() or source_script.strip()):
