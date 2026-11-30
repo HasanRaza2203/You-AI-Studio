@@ -297,6 +297,12 @@ elif page == "Settings":
     scheduler_enabled = st.checkbox("Enable daily processing", value=cfg["scheduler"]["enabled"])
     daily_time = st.text_input("Daily time (HH:MM)", cfg["scheduler"]["daily_time"])
     timezone = st.text_input("Timezone", cfg["scheduler"]["timezone"])
+    daily_limit = st.number_input(
+        "Maximum queued projects per scheduled run",
+        min_value=1,
+        max_value=10,
+        value=int(cfg["scheduler"].get("max_projects_per_run", 1)),
+    )
 
     st.subheader("Optional YouTube")
     youtube_enabled = st.checkbox("Enable YouTube upload", value=cfg["youtube"]["enabled"])
@@ -329,7 +335,12 @@ elif page == "Settings":
                 background_music_file=music_file,
                 music_volume=float(music_volume),
             )
-            cfg["scheduler"].update(enabled=scheduler_enabled, daily_time=daily_time, timezone=timezone)
+            cfg["scheduler"].update(
+                enabled=scheduler_enabled,
+                daily_time=daily_time,
+                timezone=timezone,
+                max_projects_per_run=int(daily_limit),
+            )
             cfg["visuals"].update(
                 enabled=comfy_enabled,
                 comfyui_url=comfy_url,
