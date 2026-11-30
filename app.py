@@ -340,7 +340,7 @@ elif page == "Settings":
                 enabled=youtube_enabled,
                 client_secrets_file=client_secrets,
                 privacy_status=privacy,
-                auto_upload_queued=bool(auto_upload),
+                auto_upload_queued=bool(auto_upload and youtube_enabled),
             )
             save_config(cfg)
             st.success("Settings saved. Restart Studio to apply scheduler and workspace changes.")
@@ -365,16 +365,15 @@ elif page == "Help":
     st.subheader("How it works")
     st.markdown(
         """
-1. Create a Hindi or English project.
-2. Click **Generate complete video draft**.
-3. The local Ollama model writes the scene script.
-4. Piper generates offline narration using the matching installed voice.
-5. FFmpeg creates a 1080p MP4 using scene images or title-card placeholders with gentle motion.
-6. SRT subtitles are generated and saved beside the MP4.
-7. Review the script, facts, video and media rights before any upload.
+1. Create a Hindi or English project and choose landscape 16:9 or vertical 9:16.
+2. Enter a topic for local script writing, or paste your own narration to preserve it exactly.
+3. Add recurring-character descriptions if the story uses the same characters in multiple scenes.
+4. Click **Generate complete video draft**.
+5. Piper creates offline narration, and FFmpeg assembles your scene images/title cards, motion, subtitles and optional local music into an MP4.
+6. Review the script, factual claims, video and media rights before publishing.
 
-The first install needs internet to download software and models. Afterward, script generation, voice and rendering run locally. This is not unlimited generative text-to-video: the GTX 1650 4 GB and 8 GB RAM profile uses still images and simple camera motion. Live web research, autonomous topic discovery and automatic public publishing are not included in this release.
+The first install needs internet to download software and models. Afterward, the main production pipeline runs locally. This is not unlimited generative text-to-video: the GTX 1650 4 GB and 8 GB RAM profile uses still images and simple camera motion. ComfyUI still-image generation is optional and requires separate setup. Live web research and autonomous topic discovery are not included.
 
-The daily queue only processes projects you explicitly queue. The PC must remain awake and Studio must remain running. It creates a draft for review; it never silently publishes.
+For daily automation, enable the local scheduler and queue projects. The PC must remain awake and Studio must remain running. If you also enable YouTube and authorize it once in Settings, you may opt into automatic uploading of queued projects using your chosen privacy setting.
         """
     )
