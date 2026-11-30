@@ -1,7 +1,7 @@
 from pathlib import Path
 
 
-def _get_credentials(settings, workspace):
+def _get_credentials(settings, workspace, allow_interactive=True):
     if not settings.get("enabled", False):
         raise RuntimeError("YouTube upload is disabled in local settings.")
     secrets = settings.get("client_secrets_file", "")
@@ -26,6 +26,8 @@ def _get_credentials(settings, workspace):
         except Exception:
             credentials = None
     if not credentials or not credentials.valid:
+        if not allow_interactive:
+            raise RuntimeError("YouTube authorization needs attention. Re-authorize it from Studio Settings.")
         flow = InstalledAppFlow.from_client_secrets_file(secrets, scopes)
         credentials = flow.run_local_server(port=0)
     token_file.write_text(credentials.to_json(), encoding="utf-8")
@@ -38,11 +40,14 @@ def authorize_youtube(cfg, workspace):
     return Path(workspace) / "secrets" / "youtube_token.json"
 
 
-def upload_video(cfg, video_path, title, description, tags=None, category_id="27", publish_at=None):
+def upload_video(
+    cfg, video_path, title, description, tags=None, category_id="27",
+    publish_at=None, allow_interactive=True
+):
     """Upload a reviewed video only after an explicit user action or opted-in queued workflow."""
     settings = cfg.get("youtube", {})
     workspace = Path(video_path).resolve().parents[1]
-    credentials = _get_credentials(settings, workspace)
+    credentials = _get_credentials(settings, workspace, allow_interactive=allow_interactive)
     try:
         from googleapiclient.discovery import build
         from googleapiclient.http import MediaFileUpload
