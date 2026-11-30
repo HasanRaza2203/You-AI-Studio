@@ -89,7 +89,7 @@ try {
   }
   if (-not $Ollama) { throw "Ollama was installed but its command was not found. Restart Windows once and run INSTALL.bat again." }
 
-  $VoiceBase = "https://huggingface.co/rhasspy/piper-voices/resolve/main"
+  $VoiceBase = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0"
   $HindiModel = Join-Path $VoiceDir "hi_IN-pratham-medium.onnx"
   $HindiJson = "$HindiModel.json"
   Download-File "$VoiceBase/hi/hi_IN/pratham/medium/hi_IN-pratham-medium.onnx" $HindiModel
