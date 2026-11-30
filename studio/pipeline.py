@@ -12,6 +12,14 @@ def _save_meta(folder, changes):
     meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _invalidate_exports(workspace, project):
+    exports = Path(workspace) / "exports"
+    for extension in ("mp4", "srt"):
+        old_file = exports / f"{project['id']}.{extension}"
+        if old_file.exists():
+            old_file.unlink()
+
+
 def generate_script(cfg, workspace, project):
     prompt = f"""Create a fact-conscious documentary script in {project['language']}.
 Title: {project['title']}
@@ -91,6 +99,7 @@ Keep narration natural and ready for text-to-speech. Keep the JSON concise and v
     stale_audio = folder / "narration.wav"
     if stale_audio.exists():
         stale_audio.unlink()
+    _invalidate_exports(workspace, project)
 
     markdown = [f"# {project['title']}", "", "## Research checks"]
     markdown.extend(f"- [ ] {item}" for item in data.get("research_checklist", []))
@@ -135,5 +144,6 @@ def generate_voice(cfg, workspace, project):
     )
     if not output.is_file() or output.stat().st_size < 44:
         raise RuntimeError("Piper did not create a valid WAV narration file.")
+    _invalidate_exports(workspace, project)
     _save_meta(folder, {"status": "voice_ready"})
     return output
