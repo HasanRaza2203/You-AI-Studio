@@ -18,7 +18,7 @@ def produce_project(cfg, workspace, project):
     try:
         _set_status(folder, "processing")
         current = json.loads((folder / "project.json").read_text(encoding="utf-8"))
-        if not (folder / "scenes.json").is_file():
+        if not (folder / "scenes.json").is_file() or not (folder / "narration.txt").is_file():
             generate_script(cfg, workspace, current)
         if not (folder / "narration.wav").is_file():
             generate_voice(cfg, workspace, current)
