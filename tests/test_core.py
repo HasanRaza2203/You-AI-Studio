@@ -8,7 +8,7 @@ from PIL import Image
 from studio.config import _merge, DEFAULT
 from studio.projects import create_project, list_projects
 from studio.media import create_subtitles, _make_title_card, _video_dimensions
-from studio.pipeline import generate_script
+from studio.pipeline import generate_script, generate_voice, _split_narration
 from studio.production import produce_project
 from studio.scheduler import process_queued_projects
 
@@ -172,6 +172,95 @@ class StudioCoreTests(unittest.TestCase):
             self.assertEqual(meta["status"], "failed")
             self.assertEqual(meta["last_error"], "test failure")
 
+
+
+    def test_long_narration_splits_without_a_total_length_cap(self):
+        source = " ".join(f"word{i}" for i in range(12000))
+        chunks = _split_narration(source)
+        self.assertGreater(len(chunks), 1)
+        self.assertTrue(all(len(chunk) <= 1200 for chunk in chunks))
+        self.assertEqual(" ".join(chunks).split(), source.split())
+
+    def test_piper_voice_generation_uses_resumable_chunks(self):
+        import wave
+        with tempfile.TemporaryDirectory() as tmp:
+            project = create_project(tmp, "Long voice", "Topic", "English", 1)
+            folder = Path(tmp) / "projects" / project["id"]
+            (folder / "narration.txt").write_text(" ".join(["long narration"] * 500), encoding="utf-8")
+            model = Path(tmp) / "voice.onnx"
+            model.write_bytes(b"model")
+            piper = Path(tmp) / "piper.exe"
+            piper.write_bytes(b"stub")
+            calls = []
+
+            def fake_piper(args, **kwargs):
+                calls.append(args)
+                output_path = Path(args[args.index("--output_file") + 1])
+                with wave.open(str(output_path), "wb") as wav:
+                    wav.setnchannels(1)
+                    wav.setsampwidth(2)
+                    wav.setframerate(16000)
+                    wav.writeframes(b"\\x00\\x00" * 1600)
+
+            cfg = {
+                "voice": {
+                    "piper_executable": str(piper),
+                    "models": {"English": str(model)},
+                }
+            }
+            with patch("studio.pipeline.subprocess.run", side_effect=fake_piper):
+                output = generate_voice(cfg, tmp, project)
+            self.assertGreater(len(calls), 1)
+            self.assertTrue(output.is_file())
+            with wave.open(str(output), "rb") as wav:
+                self.assertEqual(wav.getnframes(), 1600 * len(calls))
+            self.assertFalse((folder / "voice_segments").exists())
+
+    def test_render_resumes_completed_segments_after_interruption(self):
+        import subprocess
+        import wave
+        with tempfile.TemporaryDirectory() as tmp:
+            project = create_project(tmp, "Resumable render", "Topic", "English", 1)
+            folder = Path(tmp) / "projects" / project["id"]
+            (folder / "scenes.json").write_text(json.dumps({
+                "opening_hook": "",
+                "scenes": [
+                    {"title": "First", "narration": "First scene", "duration_seconds": 5},
+                    {"title": "Second", "narration": "Second scene", "duration_seconds": 5},
+                ],
+                "closing": "",
+            }), encoding="utf-8")
+            with wave.open(str(folder / "narration.wav"), "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(16000)
+                wav.writeframes(b"\\x00\\x00" * 16000 * 2)
+
+            calls = []
+            fail_second_once = {"value": True}
+
+            def fake_ffmpeg(args, **kwargs):
+                calls.append(args)
+                target = Path(args[-1])
+                if target.name == "segment_0002.tmp.mp4" and fail_second_once["value"]:
+                    fail_second_once["value"] = False
+                    raise subprocess.CalledProcessError(1, args)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(b"rendered")
+
+            cfg = {"video": {
+                "ffmpeg_executable": __import__("sys").executable,
+                "width": 640, "height": 360, "fps": 10,
+            }}
+            with patch("studio.media.subprocess.run", side_effect=fake_ffmpeg):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    render_video(cfg, tmp, project)
+                first_attempt_count = len(calls)
+                render_video(cfg, tmp, project)
+
+            second_attempt = calls[first_attempt_count:]
+            self.assertFalse(any(Path(call[-1]).name == "segment_0001.tmp.mp4" for call in second_attempt))
+            self.assertTrue((Path(tmp) / "exports" / f"{project['id']}.mp4").is_file())
 
 if __name__ == "__main__":
     unittest.main()
