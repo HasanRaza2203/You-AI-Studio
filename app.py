@@ -73,21 +73,38 @@ elif page == "New project":
     with st.form("create_project"):
         title = st.text_input("Video title")
         topic = st.text_area(
-            "Topic / research brief",
-            height=160,
-            placeholder="Describe the subject, story angle, audience, key points and any source material you already have.",
+            "Topic / research brief (optional when supplying a script)",
+            height=120,
+            placeholder="Describe the subject, story angle, audience and key points.",
+        )
+        source_script = st.text_area(
+            "Your own script / narration (optional)",
+            height=180,
+            placeholder="Paste your Hindi or English narration here. The studio will preserve your words and split them into scenes.",
+        )
+        character_bible = st.text_area(
+            "Recurring character descriptions (optional)",
+            height=100,
+            placeholder="Example: Aarav, 28, short black hair, blue jacket, same face and clothing in every scene.",
         )
         language = st.selectbox("Narration language", ["Hindi", "English"])
+        format_label = st.selectbox("Video format", ["Long-form landscape (16:9)", "Shorts / Reels vertical (9:16)"])
+        video_format = "short_vertical" if format_label.startswith("Shorts") else "long_form"
         minutes = st.number_input("Target duration (minutes)", min_value=1, max_value=180, value=8)
         submitted = st.form_submit_button("Create project")
     if submitted:
-        if title.strip() and topic.strip():
-            project = create_project(workspace, title, topic, language, int(minutes))
+        if title.strip() and (topic.strip() or source_script.strip()):
+            project = create_project(
+                workspace, title, topic, language, int(minutes),
+                source_script=source_script,
+                character_bible=character_bible,
+                video_format=video_format,
+            )
             st.success(f"Created: {project['id']}")
-            st.info("This local 1.5B model may not produce a full hour-long narration in one pass. Check the script length before rendering.")
+            st.info("Supplied narration is preserved and split into scenes. For topic-only projects, the small local model may produce less narration than the target; review the estimate before rendering.")
             st.rerun()
         else:
-            st.error("Enter both a title and topic brief.")
+            st.error("Enter a title and either a topic brief or a source script.")
 
 
 elif page == "Production":
@@ -100,7 +117,8 @@ elif page == "Production":
         st.subheader(project["title"])
         st.caption(
             f"Status: {project.get('status', 'created')} · {project['language']} · "
-            f"Target {project['target_minutes']} minutes"
+            f"Target {project['target_minutes']} minutes · "
+            f"{'9:16 vertical' if project.get('video_format') == 'short_vertical' else '16:9 landscape'}"
         )
         if project.get("estimated_script_minutes") is not None:
             estimate = float(project["estimated_script_minutes"])
