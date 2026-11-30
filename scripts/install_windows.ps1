@@ -125,6 +125,7 @@ cfg.setdefault("workspace", {})["root"] = os.environ["STUDIO_WORKSPACE"]
 cfg.setdefault("ai", {})["ollama_model"] = "qwen2.5:1.5b"
 cfg.setdefault("voice", {})["piper_executable"] = str(Path(".venv/Scripts/piper.exe").resolve())
 cfg["voice"]["piper_model"] = os.environ["STUDIO_PIPER_MODEL"]
+cfg["voice"]["models"] = {"Hindi": os.environ["STUDIO_PIPER_MODEL"], "English": os.environ["STUDIO_ENGLISH_MODEL"]}
 cfg.setdefault("video", {})["ffmpeg_executable"] = os.environ["STUDIO_FFMPEG"]
 cfg.setdefault("visuals", {})["enabled"] = False
 cfg.setdefault("youtube", {})["enabled"] = False
