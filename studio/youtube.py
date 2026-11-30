@@ -23,9 +23,9 @@ def upload_video(cfg, video_path, title, description, tags=None, category_id="27
         creds = flow.run_local_server(port=0)
         token.write_text(creds.to_json(), encoding="utf-8")
     service = build("youtube", "v3", credentials=creds)
-    status = {"privacyStatus": yt.get("privacy_status", "private"), "selfDeclaredMadeForKids": False}
+    status = {"privacyStatus": yt.get("privacy_status", "private")}
     if publish_at:
-        status = {"privacyStatus": "private", "publishAt": publish_at, "selfDeclaredMadeForKids": False}
+        status = {"privacyStatus": "private", "publishAt": publish_at}
     body = {"snippet": {"title": title[:100], "description": description[:5000],
                         "tags": (tags or [])[:500], "categoryId": str(category_id)}, "status": status}
     media = MediaFileUpload(str(video_path), chunksize=-1, resumable=True, mimetype="video/*")
