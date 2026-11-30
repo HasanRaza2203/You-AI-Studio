@@ -309,9 +309,9 @@ def render_video(cfg, workspace, project):
                 "[voice][music]amix=inputs=2:duration=first:dropout_transition=2[aout]",
                 "-map", "0:v:0", "-map", "[aout]", "-c:v", "copy",
                 "-c:a", "aac", "-b:a", "160k", "-shortest",
-                "-movflags", "+faststart", str(output),
+                "-movflags", "+faststart", str(temporary_output),
             ],
-            check=True, timeout=14400,
+            check=True, timeout=max(14400, int(audio_duration * 10)),
         )
     else:
         subprocess.run(
@@ -319,9 +319,9 @@ def render_video(cfg, workspace, project):
                 ffmpeg, "-y", "-i", str(joined), "-i", str(audio),
                 "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
                 "-c:a", "aac", "-b:a", "128k", "-shortest",
-                "-movflags", "+faststart", str(output),
+                "-movflags", "+faststart", str(temporary_output),
             ],
-            check=True, timeout=14400,
+            check=True, timeout=max(14400, int(audio_duration * 10)),
         )
     if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
         raise RuntimeError("FFmpeg did not create a valid MP4 file.")
