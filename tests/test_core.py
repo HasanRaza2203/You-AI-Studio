@@ -200,7 +200,7 @@ class StudioCoreTests(unittest.TestCase):
                     wav.setnchannels(1)
                     wav.setsampwidth(2)
                     wav.setframerate(16000)
-                    wav.writeframes(b"\\x00\\x00" * 1600)
+                    wav.writeframes(b"\x00\x00" * 1600)
 
             cfg = {
                 "voice": {
@@ -234,7 +234,7 @@ class StudioCoreTests(unittest.TestCase):
                 wav.setnchannels(1)
                 wav.setsampwidth(2)
                 wav.setframerate(16000)
-                wav.writeframes(b"\\x00\\x00" * 16000 * 2)
+                wav.writeframes(b"\x00\x00" * 16000 * 2)
 
             calls = []
             fail_second_once = {"value": True}
