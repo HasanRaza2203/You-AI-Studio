@@ -32,6 +32,7 @@ youtube:
   enabled: false
   client_secrets_file: ""
   privacy_status: "private"
+  auto_upload_queued: false
 scheduler:
   enabled: false
   daily_time: "08:00"
