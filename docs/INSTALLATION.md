@@ -1,41 +1,40 @@
-# Windows installation
+# Windows one-click installation
 
-## Prerequisites
-- Windows 10/11 64-bit
-- Python 3.11+
-- FFmpeg available on PATH
-- Ollama installed and running
-- A local Ollama model small enough for available memory
-- Piper executable and a compatible ONNX voice model
+## Requirements
 
-## Install and start
-Open Command Prompt in the cloned repository:
+- Windows 10/11, 64-bit
+- Internet connection for the first installation
+- Windows Package Manager (`winget`), normally provided by Microsoft's App Installer
+- Several GB of free SSD space for Ollama, the local language model, FFmpeg and voice files
 
-```bat
-scripts\setup_windows.bat
-scripts\start_windows.bat
-```
+No administrator-level manual installation of Python, FFmpeg, Ollama or Piper should be necessary when winget is available. The installer may display Windows package/security prompts.
 
-Open the Streamlit URL printed in the terminal.
+## Install
 
-## Local model
-For a small starter model:
+1. Extract the GitHub ZIP.
+2. Double-click `INSTALL.bat` in the repository root.
+3. Wait for the installer to finish downloading and configuring local components.
+4. Double-click `START.bat`.
 
-```bat
-ollama pull qwen2.5:3b
-```
+The installer creates a Python virtual environment, installs requirements and Piper, downloads FFmpeg essentials, installs Ollama, pulls `qwen2.5:1.5b`, downloads Hindi and English Piper voices, and writes local configuration.
 
-If it runs slowly or exceeds available memory, choose a smaller compatible model in Studio Settings.
+If the F: drive exists, project data is placed in `F:\\YouTubeAIStudio`; otherwise it is placed in the user's profile folder under `YouTubeAIStudio`.
 
-## Workspace
-The default data folder is `F:\\YouTubeAIStudio`. Change it in Settings if the drive letter differs. The repository holds source code; projects, imported scene images and rendered videos live in the workspace.
+If installation reports that Python or Ollama was installed but cannot yet be found, restart Windows once and double-click `INSTALL.bat` again. The installer reuses downloaded files and the existing virtual environment.
 
-## Daily queue
-A project can be marked **Queued for daily processing**. Enable the scheduler and choose a local time in Settings. The app must remain open and the PC must be on. Scheduled work creates a draft render for human review and never auto-publishes.
+## Start
+
+Double-click `START.bat`. The app opens locally in the browser. Keep the terminal window open while using the studio.
+
+## Hardware profile
+
+The default model is `qwen2.5:1.5b`, selected for an 8 GB RAM PC. ComfyUI is disabled by default. It is an optional advanced feature and may be too demanding for a GTX 1650 4 GB system.
 
 ## Known limitations
-- Image generation is not yet built in. Import one image per scene or create artwork with another tool.
-- Live web research is not yet integrated. Add source material to the brief and verify facts yourself.
-- The video renderer uses scene stills with pan/zoom or title-card placeholders.
-- YouTube upload is optional and requires a Google Cloud OAuth desktop client; API quota applies.
-- This first release has not been tested on your specific PC yet.
+
+- Still-image generation requires optional ComfyUI setup or manually imported images.
+- The renderer uses still images, pan/zoom and title-card placeholders; it is not unlimited AI text-to-video.
+- Live source-backed research is not yet implemented.
+- Daily scheduled processing only handles projects the owner explicitly queues, and produces a draft for review.
+- YouTube upload is optional, requires Google OAuth credentials, and remains subject to API quota.
+- The local PC must remain on and the app running for local scheduled processing.
