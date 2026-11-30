@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+config.yaml
+workspace/
+outputs/
+logs/
+secrets/
+client_secret*.json
+token*.json
+*.db
