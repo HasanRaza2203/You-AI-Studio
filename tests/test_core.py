@@ -2,9 +2,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+from PIL import Image
+
 from studio.config import _merge, DEFAULT
 from studio.projects import create_project, list_projects
-from studio.media import create_subtitles
+from studio.media import create_subtitles, _make_title_card
+from studio.production import produce_project
 
 
 class StudioCoreTests(unittest.TestCase):
@@ -57,6 +61,42 @@ class StudioCoreTests(unittest.TestCase):
             result = create_subtitles(tmp, project)
             content = result.read_text(encoding="utf-8")
             self.assertIn("00:00:10,", content)
+
+    def test_title_card_fallback_creates_image(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "card.png"
+            _make_title_card(target, "Documentary title", 1280, 720)
+            self.assertTrue(target.is_file())
+            with Image.open(target) as image:
+                self.assertEqual(image.size, (1280, 720))
+
+    def test_one_click_production_marks_review_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = create_project(tmp, "Pipeline test", "Topic", "English", 1)
+            output = Path(tmp) / "exports" / "test.mp4"
+            cfg = {"visuals": {"enabled": False}}
+            with patch("studio.production.generate_script"), \
+                 patch("studio.production.generate_voice"), \
+                 patch("studio.production.render_video", return_value=output):
+                result = produce_project(cfg, tmp, project)
+            self.assertEqual(result, output)
+            meta = json.loads(
+                (Path(tmp) / "projects" / project["id"] / "project.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(meta["status"], "rendered_review_required")
+
+    def test_one_click_production_records_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = create_project(tmp, "Pipeline failure", "Topic", "English", 1)
+            cfg = {"visuals": {"enabled": False}}
+            with patch("studio.production.generate_script", side_effect=RuntimeError("test failure")):
+                with self.assertRaises(RuntimeError):
+                    produce_project(cfg, tmp, project)
+            meta = json.loads(
+                (Path(tmp) / "projects" / project["id"] / "project.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(meta["status"], "failed")
+            self.assertEqual(meta["last_error"], "test failure")
 
 
 if __name__ == "__main__":
