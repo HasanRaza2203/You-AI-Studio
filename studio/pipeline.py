@@ -148,6 +148,7 @@ def generate_voice(cfg, workspace, project):
         [executable, "--model", model, "--output_file", str(output)],
         input=narration,
         text=True,
+        encoding="utf-8",
         check=True,
         timeout=7200,
     )
