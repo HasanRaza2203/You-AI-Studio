@@ -182,5 +182,5 @@ elif page == "Help":
 7. Generate narration, subtitles and the MP4.
 8. Preview the entire video before any upload.
 
-Queue processing is local and only handles projects you explicitly queue. It creates a draft for review; it does not automatically publish. This build does not yet include live research or autonomous image generation.
+Queue processing is local and only handles projects you explicitly queue. It creates a draft for review; it does not automatically publish. This build does not yet include live source-backed research. Optional ComfyUI still-image generation is available after you install and configure a local workflow.
 """)
