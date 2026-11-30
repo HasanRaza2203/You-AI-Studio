@@ -7,7 +7,7 @@ A local-first Windows video-production studio built around the available PC: Int
 1. Download the [latest project ZIP](https://github.com/HasanRaza2203/You-Ai-Studio/archive/refs/heads/main.zip) and extract it.
 2. Open the extracted folder.
 3. Double-click **INSTALL.bat** and wait for it to finish.
-4. Double-click **START.bat** whenever you want to open the studio. The installer also adds a Windows Startup shortcut so the local scheduler starts when you sign in; delete `You-AI-Studio.lnk` from your Startup folder to disable this.
+4. Double-click **START.bat** whenever you want to open the studio. The installer also adds a Windows Startup shortcut and enables the daily local queue (08:00 Asia/Kolkata, one queued project per day) so processing starts when you sign in; delete `You-AI-Studio.lnk` from your Startup folder to disable auto-start.
 
 The installer configures Python 3.11, the app dependencies, Piper TTS, FFmpeg, Ollama, the compact `qwen2.5:1.5b` local language model, and Hindi + English Piper voices. It creates a private Python virtual environment and local configuration. It checks for existing Python/Ollama installations and reuses them when possible.
 
