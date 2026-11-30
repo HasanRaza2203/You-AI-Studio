@@ -16,8 +16,14 @@ function Require-Winget {
 function Download-File([string]$Url, [string]$Path) {
   if (-not (Test-Path $Path)) {
     New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
+    $TemporaryPath = "$Path.download"
+    if (Test-Path $TemporaryPath) { Remove-Item $TemporaryPath -Force }
     Write-Host "Downloading $(Split-Path $Path -Leaf)..."
-    Invoke-WebRequest -Uri $Url -OutFile $Path
+    Invoke-WebRequest -Uri $Url -OutFile $TemporaryPath
+    if (-not (Test-Path $TemporaryPath) -or (Get-Item $TemporaryPath).Length -lt 1024) {
+      throw "Download was incomplete or invalid: $Url"
+    }
+    Move-Item $TemporaryPath $Path -Force
   }
 }
 try {
@@ -58,6 +64,8 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
   & $VenvPython -m pip install -r requirements.txt piper-tts
   if ($LASTEXITCODE -ne 0) { throw "Python package installation failed." }
+  $Piper = Join-Path $RepoRoot ".venv\Scripts\piper.exe"
+  if (-not (Test-Path $Piper)) { throw "Piper TTS command was not installed into the virtual environment." }
 
   $Ffmpeg = Join-Path $Models "ffmpeg\bin\ffmpeg.exe"
   if (-not (Test-Path $Ffmpeg)) {
@@ -110,6 +118,12 @@ try {
   }
   & $Ollama pull qwen2.5:1.5b
   if ($LASTEXITCODE -ne 0) { throw "The local AI model could not be downloaded. Check your internet connection and rerun INSTALL.bat." }
+  & $Ollama show qwen2.5:1.5b *> $null
+  if ($LASTEXITCODE -ne 0) { throw "Ollama did not confirm the installed Qwen model." }
+  & $Ffmpeg -version *> $null
+  if ($LASTEXITCODE -ne 0) { throw "FFmpeg failed its startup check." }
+  if (-not (Test-Path $HindiModel) -or -not (Test-Path "$HindiModel.json")) { throw "Hindi Piper voice files are incomplete." }
+  if (-not (Test-Path $EnglishModel) -or -not (Test-Path "$EnglishModel.json")) { throw "English Piper voice files are incomplete." }
 
   if (-not (Test-Path "config.yaml")) { Copy-Item "config.example.yaml" "config.yaml" }
   $env:STUDIO_WORKSPACE = $Workspace
@@ -133,6 +147,10 @@ cfg.setdefault("scheduler", {})["enabled"] = False
 p.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
 '@ | & .\.venv\Scripts\python.exe -
   if ($LASTEXITCODE -ne 0) { throw "Could not write local configuration." }
+  & $VenvPython -m compileall -q app.py studio tests
+  if ($LASTEXITCODE -ne 0) { throw "Application Python syntax check failed." }
+  & $VenvPython -m unittest discover -s tests -v
+  if ($LASTEXITCODE -ne 0) { throw "Application self-tests failed. Review the test output above." }
 
   Write-Host ""
   Write-Host "INSTALLATION COMPLETE" -ForegroundColor Green
