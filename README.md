@@ -1,37 +1,42 @@
 # You-AI-Studio
 
-A local-first Windows studio for producing documentary and business-story videos with open-source tools.
+A local-first Windows application for producing documentary and business-story videos with open-source/local AI tools.
 
-## Goals
+## Included in this build
 
-- Create documentary projects from a topic or research brief.
-- Draft scene-based scripts with a local Ollama model.
-- Generate offline narration with Piper.
-- Assemble narration, visuals, captions and music with FFmpeg.
-- Keep production files in a configurable local workspace (default: `F:\\YouTubeAIStudio`).
-- Optionally schedule production while the local computer and application are running.
-- Support opt-in YouTube publishing through the official YouTube Data API after the owner completes Google OAuth.
+- Streamlit production dashboard and project library
+- Scene-structured script generation through a local Ollama model
+- Offline narration through Piper
+- Optional ComfyUI image generation using a user-provided API workflow
+- Per-scene image import when ComfyUI is not configured
+- FFmpeg scene assembly with pan/zoom, title-card fallbacks and SRT subtitles
+- Daily processing queue for projects the owner explicitly queues
+- Optional, user-triggered YouTube upload using Google OAuth
+- Windows setup/start scripts and basic automated tests
 
-## Important boundaries
+## Important limitations
 
-This is a local production tool, not an unlimited cloud renderer. Long videos can be assembled scene by scene, but generation speed and quality depend on local hardware and model size. YouTube uploads require the user's own Google OAuth setup and are subject to API quota and platform rules. No upload is enabled by default.
+This is not a cloud render farm and cannot bypass hardware, model, copyright, YouTube quota or platform limits. Long videos can be assembled scene by scene, but generation speed depends on the local PC. The current daily worker processes projects already placed in the queue; it does not autonomously discover topics or perform source-backed web research. Scheduled processing creates a draft render for human review and does not auto-publish. Image generation requires the user to install ComfyUI, download a compatible model and configure an API-format workflow. YouTube upload requires the user's Google OAuth client and remains disabled by default.
 
-## Windows setup
+## Windows quick start
 
-1. Install Python 3.11+, FFmpeg, and Ollama.
-2. Pull a model that fits your PC, for example `ollama pull qwen2.5:3b`.
-3. Clone this repository.
-4. Run `scripts\\setup_windows.bat`.
-5. Run `scripts\\start_windows.bat`.
-6. Configure the workspace, model and voice in Settings.
+1. Install Python 3.11+, FFmpeg and Ollama.
+2. Install Piper and download a compatible voice model.
+3. Pull a local model, e.g. `ollama pull qwen2.5:3b`.
+4. Clone this repository.
+5. Run `scripts\\setup_windows.bat`.
+6. Run `scripts\\start_windows.bat`.
+7. Set your Piper model path in Settings and create a project.
 
-## Current development stage
+Default data workspace: `F:\\YouTubeAIStudio`. Change it in Settings if needed.
 
-The first milestone is a local dashboard, project storage, script generation, offline narration and a basic FFmpeg render pipeline. Visual generation and YouTube publishing are subsequent opt-in integrations. Model weights and third-party binaries are not included in this repository.
+## Documentation
 
-## Safety and publishing
+- [Windows installation](docs/INSTALLATION.md)
+- [ComfyUI image generation](docs/COMFYUI.md)
+- [YouTube publishing](docs/PUBLISHING.md)
+- [Development roadmap and limitations](docs/ROADMAP.md)
 
-- Verify factual claims, names, dates and financial figures before publishing.
-- Use only media, music and voices you have rights to use.
-- Never commit OAuth tokens, API credentials or personal data.
-- Scheduled jobs run only while the host computer is on and the application is running.
+## Safety
+
+Verify facts, names, dates, financial figures and quotations before publishing. Use only media, music and voices you have rights to use. Keep OAuth credentials and tokens out of Git. The local computer must be on and the app running for scheduled jobs.
