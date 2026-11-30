@@ -46,7 +46,12 @@ def _split_source_script(text, max_words=110):
 
 
 def generate_script(cfg, workspace, project):
+    """Build scripts in small local-model sections and checkpoint every section."""
     source_script = str(project.get("source_script") or "").strip()
+    folder = Path(workspace) / "projects" / project["id"]
+    (folder / "scenes").mkdir(parents=True, exist_ok=True)
+    (folder / "assets").mkdir(parents=True, exist_ok=True)
+
     if source_script:
         chunks = _split_source_script(source_script)
         character_bible = project.get("character_bible", "").strip()
@@ -75,48 +80,139 @@ def generate_script(cfg, workspace, project):
             "closing": "",
         }
     else:
-        prompt = f"""Create a fact-conscious documentary script in {project['language']}.
+        meta_path = folder / "project.json"
+        try:
+            project_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            project_meta = {}
+        existing_path = folder / "scenes.json"
+        if project_meta.get("script_generation_complete") is False and existing_path.is_file():
+            try:
+                existing = json.loads(existing_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                existing = {}
+        else:
+            existing = {}
+        scenes = list(existing.get("scenes", []))
+        opening_hook = str(existing.get("opening_hook") or "").strip()
+        research_checks = list(existing.get("research_checklist", []))
+        closing = str(existing.get("closing") or "").strip()
+        total_words = len(opening_hook.split()) + sum(
+            len(str(scene.get("narration", "")).split()) for scene in scenes
+        )
+        target_words = max(130, int(project["target_minutes"]) * 130)
+        url = cfg["ai"]["ollama_url"].rstrip("/") + "/api/generate"
+
+        while total_words < target_words:
+            chunk_target = min(390, target_words - total_words)
+            previous_context = " ".join(
+                str(scene.get("narration", "")) for scene in scenes[-4:]
+            )[-2400:]
+            prompt = f"""Write the next continuous section of a documentary script in {project['language']}.
 Title: {project['title']}
 Research brief: {project['topic']}
-Target duration: {project['target_minutes']} minutes.
-Character continuity notes: {project.get('character_bible', '') or 'No named recurring characters supplied. If you introduce a character, describe them consistently in every relevant visual prompt.'}
-Return ONLY valid JSON with this exact structure:
+Overall requested length: about {project['target_minutes']} minutes.
+Write approximately {chunk_target} new narration words in this section.
+Character continuity notes: {project.get('character_bible', '') or 'No named recurring characters supplied.'}
+Previously written context (continue after this; do not repeat it):
+{previous_context or '[This is the opening section.]'}
+Return ONLY valid JSON:
 {{
- "opening_hook": "spoken opening",
- "research_checklist": ["claim that needs independent verification"],
+ "opening_hook": "a short spoken hook only if this is the first section; otherwise an empty string",
+ "research_checklist": ["claims that require independent verification"],
  "scenes": [
-  {{"title":"scene title","narration":"spoken narration paragraph(s)",
+  {{"title":"scene title","narration":"new spoken narration, not a recap",
     "visual_prompt":"detailed visual direction for a still image",
-    "on_screen_text":"short readable caption",
-    "duration_seconds":45}}
+    "on_screen_text":"short readable caption","duration_seconds":45}}
  ],
- "closing": "spoken closing"
+ "closing": "leave empty unless this section completes the requested script"
 }}
-Use a manageable number of scenes and enough narration for the requested duration.
-Do not invent dates, quotations, sources, financial figures or statistics.
-Mark uncertain statements [VERIFY]. Do not fabricate citations or claim research was performed.
-Keep narration natural and ready for text-to-speech. Keep the JSON concise and valid.
-Keep recurring character descriptions identical across all scene visual prompts."""
-        url = cfg["ai"]["ollama_url"].rstrip("/") + "/api/generate"
-        response = requests.post(
-            url,
-            json={
-                "model": cfg["ai"]["ollama_model"],
-                "prompt": prompt,
-                "stream": False,
-                "format": "json",
-                "options": {"temperature": 0.45, "num_ctx": 4096, "num_predict": 3072},
-            },
-            timeout=cfg["ai"]["timeout_seconds"],
-        )
-        response.raise_for_status()
-        raw = response.json().get("response", "").strip()
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            raise RuntimeError(
-                "The local model did not return valid JSON. Try again with a shorter topic brief."
-            ) from exc
+Continue the story or explanation in a logical sequence. Do not repeat previous narration.
+Use enough scenes to reach the requested new-word target. Keep narration natural and ready for text-to-speech.
+Do not invent dates, quotations, sources, financial figures or statistics. Mark uncertain statements [VERIFY].
+Do not claim live research was performed. Keep recurring character descriptions identical across relevant visual prompts."""
+            response = requests.post(
+                url,
+                json={
+                    "model": cfg["ai"]["ollama_model"],
+                    "prompt": prompt,
+                    "stream": False,
+                    "format": "json",
+                    "options": {"temperature": 0.45, "num_ctx": 4096, "num_predict": 3072},
+                },
+                timeout=cfg["ai"]["timeout_seconds"],
+            )
+            response.raise_for_status()
+            raw = response.json().get("response", "").strip()
+            try:
+                part = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError(
+                    "The local model did not return valid JSON for the next script section. "
+                    "Your previous sections are saved; retry to continue."
+                ) from exc
+            part_scenes = part.get("scenes", [])
+            if not isinstance(part_scenes, list) or not part_scenes:
+                raise RuntimeError(
+                    "The local model returned no scenes for the next section. "
+                    "Your previous sections are saved; retry to continue."
+                )
+            added_words = 0
+            for scene_index, scene in enumerate(part_scenes, len(scenes) + 1):
+                if not isinstance(scene, dict):
+                    continue
+                narration = str(scene.get("narration") or "").strip()
+                if not narration:
+                    continue
+                scene["title"] = str(scene.get("title") or f"Scene {scene_index}").strip()
+                scene["narration"] = narration
+                scene["visual_prompt"] = str(scene.get("visual_prompt") or "").strip()
+                scene["on_screen_text"] = str(scene.get("on_screen_text") or "").strip()
+                scene["duration_seconds"] = max(5, min(600, int(scene.get("duration_seconds", 30))))
+                scenes.append(scene)
+                added_words += len(narration.split())
+            if added_words <= 0:
+                raise RuntimeError(
+                    "The local model returned an empty script section. "
+                    "Your previous sections are saved; retry with a clearer topic."
+                )
+            if not opening_hook:
+                opening_hook = str(part.get("opening_hook") or "").strip()
+            for item in part.get("research_checklist", []):
+                if str(item).strip() and str(item) not in research_checks:
+                    research_checks.append(str(item))
+            closing = str(part.get("closing") or closing).strip()
+            total_words = len(opening_hook.split()) + sum(
+                len(str(scene.get("narration", "")).split()) for scene in scenes
+            )
+
+            checkpoint = {
+                "opening_hook": opening_hook,
+                "research_checklist": research_checks,
+                "scenes": scenes,
+                "closing": "",
+            }
+            (folder / "scenes.json").write_text(
+                json.dumps(checkpoint, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            checkpoint_narration = "\n\n".join(
+                [opening_hook] + [str(scene["narration"]) for scene in scenes]
+            ).strip()
+            (folder / "narration.txt").write_text(checkpoint_narration, encoding="utf-8")
+            _save_meta(folder, {
+                "status": "script_generation_in_progress",
+                "script_generation_complete": False,
+                "scene_count": len(scenes),
+                "narration_word_count": total_words,
+                "estimated_script_minutes": round(total_words / 130, 1),
+            })
+
+        data = {
+            "opening_hook": opening_hook,
+            "research_checklist": research_checks,
+            "scenes": scenes,
+            "closing": closing,
+        }
 
     try:
         scenes = data.get("scenes", [])
@@ -143,9 +239,6 @@ Keep recurring character descriptions identical across all scene visual prompts.
             "The local model did not return a valid scene script. Try again with a shorter topic brief."
         ) from exc
 
-    folder = Path(workspace) / "projects" / project["id"]
-    (folder / "scenes").mkdir(parents=True, exist_ok=True)
-    (folder / "assets").mkdir(parents=True, exist_ok=True)
     (folder / "scenes.json").write_text(
         json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
     )
@@ -180,6 +273,7 @@ Keep recurring character descriptions identical across all scene visual prompts.
         folder,
         {
             "status": "script_ready",
+            "script_generation_complete": True,
             "scene_count": len(scenes),
             "narration_word_count": len(narration.split()),
             "estimated_script_minutes": estimated_minutes,
