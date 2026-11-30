@@ -2,6 +2,7 @@ $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 function Refresh-Path {
   $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
@@ -19,7 +20,7 @@ function Download-File([string]$Url, [string]$Path) {
     $TemporaryPath = "$Path.download"
     if (Test-Path $TemporaryPath) { Remove-Item $TemporaryPath -Force }
     Write-Host "Downloading $(Split-Path $Path -Leaf)..."
-    Invoke-WebRequest -Uri $Url -OutFile $TemporaryPath
+    Invoke-WebRequest -Uri $Url -OutFile $TemporaryPath -UseBasicParsing
     if (-not (Test-Path $TemporaryPath) -or (Get-Item $TemporaryPath).Length -lt 1024) {
       throw "Download was incomplete or invalid: $Url"
     }
@@ -89,6 +90,10 @@ try {
 
   $Ollama = (Get-Command ollama -ErrorAction SilentlyContinue).Source
   if (-not $Ollama) {
+    $Candidate = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
+    if (Test-Path $Candidate) { $Ollama = $Candidate }
+  }
+  if (-not $Ollama) {
     Require-Winget
     Write-Host "Installing Ollama..."
     winget install --id Ollama.Ollama --exact --silent --accept-package-agreements --accept-source-agreements
@@ -99,16 +104,14 @@ try {
       $Candidate = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
       if (Test-Path $Candidate) { $Ollama = $Candidate }
     }
-    if ($Ollama) {
-      $OllamaDirectory = Split-Path $Ollama
-      $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
-      if (($UserPath -split ";") -notcontains $OllamaDirectory) {
-        [Environment]::SetEnvironmentVariable("Path", "$UserPath;$OllamaDirectory", "User")
-      }
-      $env:Path = "$env:Path;$OllamaDirectory"
-    }
   }
   if (-not $Ollama) { throw "Ollama was installed but its command was not found. Restart Windows once and run INSTALL.bat again." }
+  $OllamaDirectory = Split-Path $Ollama
+  $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+  if (($UserPath -split ";") -notcontains $OllamaDirectory) {
+    [Environment]::SetEnvironmentVariable("Path", "$UserPath;$OllamaDirectory", "User")
+  }
+  $env:Path = "$env:Path;$OllamaDirectory"
 
   $VoiceBase = "https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0"
   $HindiModel = Join-Path $VoiceDir "hi_IN-pratham-medium.onnx"
